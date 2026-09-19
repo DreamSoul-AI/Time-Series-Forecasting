@@ -40,3 +40,5 @@ Two-tower-semantic-pilot-20260730/
 
 # Nested leftover clone (empty)
 Two-tower/Two-tower/
+# Local absolute symlinks
+Two-tower/external/Time-Series-Library
