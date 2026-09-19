@@ -1,0 +1,22 @@
+---
+# control
+control:
+  data_name: SmartHome-hh105-2015-all
+  model_name: timemixer
+# experiment
+cache_dir: data/cache/hh105_balanced
+use_cache: true
+save_cache: true
+max_samples: 40000
+sample_mode: random
+pin_memory: True
+num_workers: 0
+map_num_proc: 1
+map_batch_size: 4
+init_seed: 0
+num_experiments: 1
+log_interval: 0.25
+device: cuda
+resume_mode: 0
+profile: False
+

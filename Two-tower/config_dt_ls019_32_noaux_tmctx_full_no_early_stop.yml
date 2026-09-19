@@ -1,0 +1,81 @@
+control:
+  data_name: SmartHome
+  model_name: dual_tower
+  subset: hh105-2015-LS019-next4-only
+  batch_size: 64
+  num_workers: 2
+  seed: 2
+
+dataset:
+  data_dir: data
+  train_csv: data_2015_18LS_train.csv
+  val_csv: data_2015_18LS_val.csv
+  test_csv: data_2015_18LS_test.csv
+  batch_size: 64
+  num_workers: 2
+  pin_memory: true
+  dataset_mode: single_device_forecast
+  normalize_values: true
+
+single_device_task:
+  target_sensor: LS019
+  hist_events: 32
+  pred_events: 4
+  context_max_len: 32
+  include_aux_context: false
+
+model:
+  d_model: 64
+  num_sensors: 18
+  pred_len: 4
+  dropout: 0.15
+  attention_heads: 4
+  context_layers: 2
+  context_max_len: 32
+  down_sampling_window: 2
+  down_sampling_layers: 3
+  moving_avg: 25
+  channel_independence: true
+  rff_dim: 16
+  rff_scale: 0.01
+  query_mlp_layers: 2
+  query_mlp_hidden: 64
+  context_backbone: timemixer_full
+  use_role_embedding: true
+  query_input_mode: explicit_future
+  query_tower_mode: mlp
+  interaction_mode: cross_attention
+  prediction_mode: interaction_head
+  head_mode: linear
+
+loss:
+  binary_weight: 0.0
+  count_weight: 0.0
+  tte_weight: 0.0
+  reg_weight: 1.0
+  use_uncertainty: false
+
+optimizer:
+  name: Adam
+  lr: 0.000008
+  weight_decay: 0.01
+
+scheduler:
+  name: StepLR
+  step_size: 10
+  gamma: 0.1
+
+train:
+  epochs: 20
+  log_interval: 10
+  val_interval: 100
+  grad_clip: 1.0
+  device: cuda
+  tensorboard: false
+  early_stop: false
+  patience: 5
+
+checkpoint:
+  dir: output/exp_b2_vs_timemixer/C5_B2_no_early_stop_seed2
+  resume: false
+  save_best: true

@@ -1,0 +1,57 @@
+\section{Analysis and Limitations}
+\label{sec:analysis}
+
+\paragraph{Does the gate select meaningful devices?}
+We will aggregate $r_{ji}$ from Equation~\ref{eq:relevance} by query type,
+context type, room relation, and horizon. The primary diagnostic compares a
+device description with its shuffled-description control. If relevance maps
+remain unchanged after shuffling, any accuracy gain cannot be attributed to the
+claimed semantic mechanism. Conversely, stable selection of functionally
+related devices across held-out homes would support the proposed interpretation.
+
+\paragraph{Context robustness.}
+Accuracy alone does not reveal whether a model is robust to deployment changes.
+We therefore plot pooled and macro nRMSE against the fraction of removed native
+devices and injected unrelated devices. The claim is not that every extra
+sensor helps; it is that \method{} should ignore irrelevant context and degrade
+smoothly when informative context disappears. The planned summary statistics
+are area under each degradation curve and the nRMSE change at 50\% intervention.
+
+\paragraph{Metric sensitivity.}
+Pooled nRMSE follows the empirical query distribution and aligns with the
+training loss, but dense devices receive more weight. Macro nRMSE gives every
+device equal weight but can be noisy for rare devices. Preliminary ordering
+experiments produced different rankings under the two metrics. We therefore
+avoid selecting whichever aggregate favors the method: pooled nRMSE is fixed as
+primary, while macro and per-device tables are mandatory safeguards.
+
+\paragraph{Supplied event times.}
+The query timestamps are observed future event locations. This is useful when a
+downstream system requests values at scheduled or externally triggered times,
+but it is not complete event-stream generation. A deployed system that must
+predict both whether an event occurs and its value requires an additional point
+process or event-time model.
+
+\paragraph{Metadata quality.}
+Semantic transfer depends on descriptions being available and correct.
+Floorplans and translation files can be incomplete, and vision--language
+descriptions may hallucinate room assignments. We cache descriptions, record
+their provenance, audit them before training, and report a metadata corruption
+study. The shuffled and type-only controls separate genuine descriptive content
+from parameter-count effects.
+
+\paragraph{Privacy and domain scope.}
+Smart-home event traces can reveal occupancy and daily routines even when direct
+identifiers are absent. Our experiments use released research data and do not
+attempt resident identification, but deployment would require access control,
+data minimization, and a site-specific privacy review. The present evaluation
+also covers six homes and two numerical query families; generalization to other
+buildings, residents, climates, and sensors remains an empirical question.
+
+\paragraph{Compute and preliminary protocols.}
+The preliminary findings in Section~\ref{sec:preliminary} are single-seed
+diagnostics collected before the final protocol was frozen. They motivate, but
+do not validate, the semantic and cross-home claims. All headline results will
+be rerun on aligned query sets with three seeds, immutable manifests, atomic
+checkpoints, and complete failure logs.
+

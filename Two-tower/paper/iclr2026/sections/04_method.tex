@@ -1,0 +1,146 @@
+\section{Semantic Event-Query Forecasting}
+\label{sec:method}
+
+\method{} separates query-independent history encoding from query-conditioned
+readout. This separation lets one encoded context answer many future queries
+without rerunning the backbone. The full data flow is shown in
+Figure~\ref{fig:architecture}.
+
+\begin{figure}[t]
+    \centering
+    \input{figures/architecture}
+    \caption{\method{} architecture. Device and home descriptions are encoded
+    offline by a frozen text encoder and projected into the forecasting space.
+    The context tower never observes future queries. Each query gates context
+    events by semantic relevance before a layout-aware late interaction
+    predicts the requested value. The seen-device residual is optional and set
+    to zero for held-out-home evaluation.}
+    \label{fig:architecture}
+\end{figure}
+
+\subsection{Frozen semantic identity}
+
+Let $T(\cdot)$ be a pretrained text encoder. It is frozen throughout forecasting
+training, and its outputs are cached once. Trainable projections map device and
+home descriptions to dimension $D$:
+\begin{align}
+    \vs_d &= P_d T(x_d), &
+    \vs_u &= P_u T(x_u).
+\end{align}
+The deployment-safe semantic identity is
+\begin{equation}
+    \bar{\vs}_d = \operatorname{LN}(\vs_d+\vs_u+\ve_{c_d}),
+    \label{eq:semantic_identity}
+\end{equation}
+where $\ve_{c_d}$ is a learned sensor-type embedding. For seen devices only, the
+model may add a trainable residual $\vr_d$:
+\begin{equation}
+    \widetilde{\vs}_d = \bar{\vs}_d + g_d\vr_d,\qquad g_d\in\{0,1\}.
+    \label{eq:id_residual}
+\end{equation}
+We apply device-residual dropout during training. In the semantic-only and
+leave-one-home-out settings, $g_d=0$ for every device, preventing hidden access
+to target-home identities. This explicit switch makes the source of transfer
+auditable.
+
+\subsection{Context and query towers}
+
+For context event $i$, let $\Delta t_i=(t_i-a)/H$ be its relative time and let
+$\phi_t(\Delta t_i)$ be a continuous time embedding. The input token is
+\begin{equation}
+    \vx_i
+    = \operatorname{LN}\!\left(
+      P_v v_i + \phi_t(\Delta t_i) + \widetilde{\vs}_{d_i}
+      \right).
+\end{equation}
+A time-series backbone $B_\theta$, instantiated with TimeMixer in our primary
+model, produces
+\begin{equation}
+    \mH = B_\theta(\vx_{1:L}) \in \mathbb{R}^{L\times D}.
+\end{equation}
+The backbone is query-independent. For query $q_j=(d_j,\tau_j)$, the lightweight
+query tower computes
+\begin{equation}
+    \vq_j
+    = Q_\theta\!\left(
+      \widetilde{\vs}_{d_j}+\phi_t((\tau_j-a)/F)
+      \right).
+\end{equation}
+
+\subsection{Semantic relevance gating}
+
+The context metadata representation deliberately remains separate from the
+backbone hidden state:
+\begin{equation}
+    \vm_i
+    = \operatorname{LN}\!\left(
+      \widetilde{\vs}_{d_i} + \phi_t(\Delta t_i) + P_v v_i
+      \right).
+\end{equation}
+For query $j$ and context event $i$, a relevance gate is
+\begin{equation}
+    r_{ji} =
+    \sigma\!\left(
+      \operatorname{MLP}_r[
+        \vq_j;\vm_i;\vq_j\odot\vm_i
+      ]
+    \right).
+    \label{eq:relevance}
+\end{equation}
+This gate has a concrete role: heterogeneous context is permitted, but an event
+must be semantically and temporally useful to receive a large weight. It also
+provides a direct diagnostic for device removal and unrelated-device injection.
+
+\subsection{Layout-aware late interaction}
+
+We compute attention over the observed context layout,
+\begin{align}
+    \ell_{ji}
+      &= \frac{(W_q\vq_j)^\top(W_k\vm_i)}{\sqrt{D}}
+         + \log(r_{ji}+\epsilon),\\
+    \va_j
+      &= \operatorname{softmax}_i(\ell_{ji}),
+      \label{eq:layout_attention}
+\end{align}
+masking padded positions before the softmax. Following the hypernetwork
+perspective \citep{ha2017hypernetworks}, the attention pattern conditions a
+small readout generator:
+\begin{equation}
+    \vw_j = G_\theta(\operatorname{LN}(\va_j)).
+\end{equation}
+The query-specific representation and prediction are
+\begin{align}
+    \vz_j &= \sum_{i=1}^{L} w_{ji}\mH_i,\\
+    \widehat{y}_j &= O_\theta(\vz_j,\vq_j).
+\end{align}
+In an attention-readout ablation, $\vw_j=\va_j$. In the ID-only ablation,
+$\widetilde{\vs}_d$ is replaced by a lookup embedding. These controlled
+variants separate the contributions of semantics, gating, and the generated
+readout.
+
+\subsection{Training objective}
+
+Let $\mu_d$ and $\sigma_d$ be device statistics computed from the training
+partition only. We optimize prediction errors after per-device
+standardization. The primary training loss is pooled normalized MSE:
+\begin{equation}
+    \mathcal{L}_{\mathrm{reg}}
+    = \frac{1}{|\mathcal{Q}|}
+      \sum_{j\in\mathcal{Q}}
+      \left(
+        \frac{\widehat{y}_j-y_j}{\sigma_{d_j}}
+      \right)^2.
+    \label{eq:loss}
+\end{equation}
+Let $\vg_j=(r_{j1},\ldots,r_{jL})$. An optional gate-sparsity term,
+$\mathcal{L}_{\mathrm{gate}}=|\mathcal{Q}|^{-1}\sum_j
+\|\vg_j\|_1/L$, discourages uniformly attending to every event. The full
+objective is $\mathcal{L}=\mathcal{L}_{\mathrm{reg}}+
+\lambda_g\mathcal{L}_{\mathrm{gate}}$, with $\lambda_g$ selected on validation
+data.
+
+\paragraph{Computation.}
+The context backbone costs $O(B_\theta(L))$ once per anchor. Late interaction is
+$O(NLD)$ for $N$ queries and $L$ context events. Frozen text features are cached
+and add no encoder cost during forecasting training or inference.
+

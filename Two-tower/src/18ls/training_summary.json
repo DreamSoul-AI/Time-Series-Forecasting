@@ -1,0 +1,19 @@
+{
+  "status": "early_stopped",
+  "early_stop": true,
+  "patience": 5,
+  "end_time": "2026-02-11 01:11:14",
+  "total_epochs": 20,
+  "actual_epochs": 16,
+  "best_val_loss": 3.440845943414248,
+  "final_train_loss": 2.687470793412587,
+  "final_val_loss": 3.446190232395107,
+  "total_time_sec": 4641.9,
+  "best_epoch": 11,
+  "output_files": {
+    "history_csv": "/root/Smart-Home-Assistant-pushu/Two-tower/src/18ls/training_history.csv",
+    "history_json": "/root/Smart-Home-Assistant-pushu/Two-tower/src/18ls/training_history.json",
+    "model_config": "/root/Smart-Home-Assistant-pushu/Two-tower/src/18ls/model_config.json",
+    "checkpoints": "/root/Smart-Home-Assistant-pushu/Two-tower/src/18ls/checkpoints"
+  }
+}

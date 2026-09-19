@@ -1,0 +1,29 @@
+\section*{Reproducibility Statement}
+
+The task definition, model equations, split policy, query construction,
+baselines, and primary/secondary metrics are specified in
+Sections~\ref{sec:problem}--\ref{sec:experiments}. The appendix gives a
+description template, metric definitions, and protocol pseudocode. The final
+supplement will include immutable data manifests, cached semantic descriptions
+with provenance, configuration files, seeds, environment information, complete
+prediction tables, and code for reproducing every main-table cell.
+
+\section*{Ethics Statement}
+
+Smart-home traces can encode sensitive behavioral information. We use released
+research data only for aggregate forecasting experiments, make no attempt to
+identify residents, and report no raw event sequence that could reveal a daily
+routine. Any deployment of the proposed method should apply data minimization,
+access control, retention limits, and an appropriate privacy and ethics review.
+Frozen language or vision--language encoders may also introduce descriptive
+biases; description provenance and corruption controls are therefore part of
+the evaluation.
+
+\section*{LLM Usage}
+
+A general-purpose large language model was used to help organize the manuscript
+structure, edit English prose, and generate an initial LaTeX draft. It was not
+used to generate sensor observations or experimental measurements. The authors
+remain responsible for the work and will verify all mathematical statements,
+citations, code, and reported results before submission.
+

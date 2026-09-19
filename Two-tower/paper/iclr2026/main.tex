@@ -1,0 +1,89 @@
+\documentclass{article}
+
+\usepackage{iclr2026_conference,times}
+\input{math_commands.tex}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{multirow}
+\usepackage{tikz}
+\usepackage{url}
+\usepackage{xcolor}
+\usetikzlibrary{arrows.meta,fit,positioning}
+
+\definecolor{pendingred}{RGB}{165,32,42}
+\definecolor{contextblue}{RGB}{49,104,178}
+\definecolor{semanticgreen}{RGB}{42,128,91}
+\definecolor{queryorange}{RGB}{214,120,39}
+\definecolor{lightgray}{RGB}{245,246,248}
+
+% Keep this switch true while results are incomplete. Pending result markers
+% must be resolved before submission.
+\newif\ifdraftpaper
+\draftpapertrue
+\newcommand{\pending}[1]{%
+  \ifdraftpaper
+    \textcolor{pendingred}{\textbf{[Pending: #1]}}%
+  \else
+    \textbf{--}%
+  \fi}
+\newcommand{\method}{\textsc{SemEQ}}
+\newcommand{\nrmse}{\operatorname{nRMSE}}
+\newcommand{\nmae}{\operatorname{nMAE}}
+
+\title{Semantic Event-Query Forecasting for Irregular Multi-Device Streams}
+
+% Authors must remain anonymous for the double-blind submission.
+\author{Anonymous Authors}
+
+% Uncomment only for the camera-ready version.
+% \iclrfinalcopy
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Smart-home sensor streams are asynchronous, heterogeneous, and
+deployment-specific: devices report at different times, different sensor types
+play different functional roles, and identifiers change across homes. We study
+\emph{event-query forecasting}, in which a model receives an irregular history
+of device--time--value events and predicts values for a supplied set of future
+device--time queries. We propose \method{}, a dual-tower model that augments
+event tokens with frozen textual representations of device function, room, and
+home layout. A query-conditioned relevance mechanism uses these shared
+semantics to suppress unrelated context before a layout-aware readout predicts
+each queried value. This design separates reusable semantic identity from an
+optional home-specific residual and therefore admits devices whose identifiers
+were unseen during training. We define within-home and leave-one-home-out
+protocols over six longitudinal CASAS homes, with pooled normalized RMSE as the
+primary metric and macro, per-device, per-type, and horizon-stratified
+evaluation as safeguards. Preliminary ID-only experiments show that persistence
+is a strong baseline and that indiscriminately adding longer or more
+heterogeneous context can reduce accuracy, motivating semantic context
+selection. The final evaluation tests whether \method{} closes this gap and
+transfers to held-out homes without target-home device identifiers.
+\end{abstract}
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_problem}
+\input{sections/04_method}
+\input{sections/05_experiments}
+\input{sections/06_results}
+\input{sections/07_analysis}
+\input{sections/08_conclusion}
+\input{sections/09_statements}
+
+\bibliography{references}
+\bibliographystyle{iclr2026_conference}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}
+

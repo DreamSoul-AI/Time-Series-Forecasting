@@ -1,0 +1,188 @@
+checkpoint:
+  dir: output/exp_joint_hh101_105_m2m_mahv_cap4_time_20120720_20130725/joint_hh101_105_time_MAHV_cap4_seed2
+  resume: false
+  save_best: true
+control:
+  batch_size: 64
+  data_name: SmartHome
+  model_name: dual_tower
+  num_workers: 4
+  run_lock: true
+  seed: 2
+  subset: joint-hh101-hh105-20120720-20130725-84LS-m2m-qcap4-time-MAHV
+dataset:
+  batch_size: 64
+  data_dir: /root/autodl-tmp/casas_hh_ls_20120720_20130725/splits
+  dataset_mode: event_query
+  joint_house_mode: concat
+  house_csvs:
+  - house: hh101
+    prefix: hh101_20120720_20130725_15LS
+  - house: hh102
+    prefix: hh102_20120720_20130725_24LS
+  - house: hh103
+    prefix: hh103_20120720_20130725_9LS
+  - house: hh104
+    prefix: hh104_20120720_20130725_27LS
+  - house: hh105
+    prefix: hh105_20120720_20130725_18LS
+  normalize_values: true
+  num_workers: 4
+  pad_context_to_max: true
+  pin_memory: true
+  value_normalization: per_device
+experiment_note: 5-house joint training with MAHV on contiguous hh101-hh105. Each
+  house is loaded as its own CasasDataset with house-prefixed sensor ids, then datasets
+  are concatenated for training; every sample is still constructed within one house.
+  Includes hh103 as low-device stress within the contiguous hh101-hh105 joint run.
+loss:
+  binary_weight: 0.0
+  count_weight: 0.0
+  reg_weight: 1.0
+  tte_weight: 0.0
+  use_uncertainty: false
+model:
+  attention_heads: 4
+  channel_independence: true
+  context_backbone: timemixer_full
+  context_layers: 2
+  context_max_len: 864
+  d_model: 64
+  down_sampling_layers: 3
+  down_sampling_window: 2
+  dropout: 0.25
+  head_mode: linear
+  interaction_mode: cross_attention
+  moving_avg: 25
+  num_sensors: 1
+  pred_len: 100
+  prediction_mode: query_decoder
+  query_decoder_delta_scale: 1.0
+  query_decoder_mode: metadata_attention_hypernetwork
+  metadata_attn_use_value: true
+  metadata_attn_concat_query: false
+  metadata_attn_direct_score: true
+  query_input_mode: explicit_future
+  query_mlp_hidden: 64
+  query_mlp_layers: 2
+  query_tower_mode: mlp
+  rff_dim: 16
+  rff_scale: 0.01
+  timemixer_decoder_scales:
+  - 0
+  timemixer_pred_len: 100
+  use_role_embedding: true
+optimizer:
+  lr: 8.0e-06
+  name: Adam
+  weight_decay: 0.05
+query_config:
+  context_max_len: 864
+  context_per_device_cap: 32
+  context_sensors: &id001
+  - hh101:LS001
+  - hh101:LS002
+  - hh101:LS003
+  - hh101:LS004
+  - hh101:LS005
+  - hh101:LS006
+  - hh101:LS008
+  - hh101:LS009
+  - hh101:LS010
+  - hh101:LS011
+  - hh101:LS012
+  - hh101:LS013
+  - hh101:LS014
+  - hh101:LS015
+  - hh101:LS016
+  - hh102:LS001
+  - hh102:LS002
+  - hh102:LS003
+  - hh102:LS006
+  - hh102:LS008
+  - hh102:LS009
+  - hh102:LS010
+  - hh102:LS011
+  - hh102:LS012
+  - hh102:LS013
+  - hh102:LS014
+  - hh102:LS015
+  - hh102:LS016
+  - hh102:LS017
+  - hh102:LS018
+  - hh102:LS019
+  - hh102:LS020
+  - hh102:LS021
+  - hh102:LS022
+  - hh102:LS023
+  - hh102:LS024
+  - hh103:LS001
+  - hh103:LS002
+  - hh103:LS003
+  - hh103:LS004
+  - hh103:LS005
+  - hh103:LS007
+  - hh103:LS008
+  - hh103:LS009
+  - hh104:LS001
+  - hh104:LS002
+  - hh104:LS003
+  - hh104:LS004
+  - hh104:LS005
+  - hh104:LS006
+  - hh104:LS007
+  - hh104:LS009
+  - hh104:LS010
+  - hh104:LS011
+  - hh104:LS012
+  - hh104:LS013
+  - hh104:LS015
+  - hh104:LS016
+  - hh104:LS017
+  - hh104:LS018
+  - hh104:LS019
+  - hh104:LS020
+  - hh104:LS021
+  - hh104:LS022
+  - hh104:LS023
+  - hh104:LS024
+  - hh104:LS025
+  - hh104:LS026
+  - hh104:LS027
+  - hh105:LS001
+  - hh105:LS002
+  - hh105:LS003
+  - hh105:LS004
+  - hh105:LS005
+  - hh105:LS006
+  - hh105:LS007
+  - hh105:LS008
+  - hh105:LS010
+  - hh105:LS012
+  - hh105:LS014
+  - hh105:LS015
+  - hh105:LS017
+  - hh105:LS018
+  - hh105:LS019
+  count_delta: 300
+  history_window_sec: 21600
+  min_queries: 1
+  per_device_event_order: time
+  query_max_len: 100
+  query_mode: first
+  query_per_device_cap: 4
+  query_sensors: *id001
+  query_span_sec: 1800
+scheduler:
+  gamma: 0.1
+  name: StepLR
+  step_size: 10
+train:
+  device: cuda
+  early_stop: true
+  epochs: 20
+  grad_clip: 1.0
+  log_interval: 10
+  patience: 10
+  tensorboard: false
+  val_interval: 100

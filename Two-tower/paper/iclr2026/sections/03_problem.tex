@@ -1,0 +1,49 @@
+\section{Problem Formulation}
+\label{sec:problem}
+
+Let $\mathcal{U}$ be a set of homes. Home $u\in\mathcal{U}$ has a device set
+$\mathcal{D}_u$. An observed event is
+\begin{equation}
+    e_i = (u_i, d_i, t_i, v_i, c_i),
+\end{equation}
+where $d_i\in\mathcal{D}_{u_i}$ is a device, $t_i\in\mathbb{R}$ is its original
+timestamp, $v_i\in\mathbb{R}$ is a numerical or encoded discrete value, and
+$c_i$ is a device-type label. Events are not assumed to share timestamps.
+
+For anchor time $a$, a context window of duration $H$ is
+\begin{equation}
+    \mathcal{C}_{u,a}
+    = \{(d_i,t_i,v_i,c_i): u_i=u,\ a-H \le t_i < a\}.
+\end{equation}
+A future query set over horizon $F$ is
+\begin{equation}
+    \mathcal{Q}_{u,a}
+    = \{q_j=(d_j,\tau_j): d_j\in\mathcal{D}_u,\ a<\tau_j\le a+F\}.
+\end{equation}
+The model $f_\theta$ predicts one value for every supplied query:
+\begin{equation}
+    \{\widehat{v}_j\}_{j=1}^{|\mathcal{Q}_{u,a}|}
+    = f_\theta(\mathcal{C}_{u,a},\mathcal{Q}_{u,a},s_u),
+\end{equation}
+where $s_u$ denotes available semantic metadata for the home and its devices.
+During evaluation, $\tau_j$ corresponds to an observed future event time.
+Consequently, the task evaluates future event \emph{values}, conditional on
+event locations; it does not evaluate event-time or event-occurrence
+generation.
+
+\paragraph{Device semantics.}
+Every device has a description $x_d$ containing the information available at
+deployment, such as sensor type, unit, room, and functional role. A home
+description $x_u$ summarizes layout or room relations. Crucially, raw device
+identifiers are excluded from these descriptions. Descriptions may be assembled
+from metadata or generated offline from a floorplan and then manually audited.
+
+\paragraph{Generalization settings.}
+We distinguish two settings. In \emph{within-home} forecasting, all homes occur
+in training, validation, and test partitions separated chronologically. In
+\emph{leave-one-home-out} forecasting, a target home $u^\star$ and every raw ID
+in $\mathcal{D}_{u^\star}$ are absent from training. At test time, the model
+receives only events, timestamps, types, and semantic descriptions from
+$u^\star$. This second setting directly tests whether semantic identity replaces
+a home-specific lookup table.
+

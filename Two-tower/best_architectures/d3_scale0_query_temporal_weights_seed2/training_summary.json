@@ -1,0 +1,73 @@
+{
+  "model": "dual_tower",
+  "seed": 2,
+  "status": "completed",
+  "early_stop": true,
+  "patience": 5,
+  "end_time": "2026-04-30 15:56:23",
+  "total_epochs": 20,
+  "actual_epochs": 20,
+  "best_val_loss": 0.1762169704022931,
+  "best_val_rmse": 0.34737799707198697,
+  "final_train_loss": 0.20135753925444433,
+  "final_train_rmse": 0.3703496646971101,
+  "final_val_loss": 0.1762169704022931,
+  "final_val_rmse": 0.34745728807816234,
+  "total_time_sec": 281.5,
+  "best_epoch": 19,
+  "best_val_loss_epoch": 20,
+  "validation_metric": "RMSE",
+  "model_settings": {
+    "context_backbone": "timemixer_full",
+    "timemixer_pred_len": 4,
+    "prediction_mode": "query_decoder",
+    "context_head_input": "context_hidden",
+    "use_role_embedding": true,
+    "query_input_mode": "explicit_future",
+    "query_tower_mode": "mlp",
+    "query_backbone": "mlp",
+    "interaction_mode": "cross_attention",
+    "head_mode": "linear",
+    "tm_decoder_denorm": false,
+    "timemixer_decoder_scales": [
+      0
+    ],
+    "timemixer_decoder_projection_order": null,
+    "dual_tower_output_denorm": false,
+    "query_decoder_mode": "temporal_weights",
+    "query_decoder_delta_scale": 1.0,
+    "context_pretrained_ckpt": "",
+    "freeze_context": false
+  },
+  "normalization": {
+    "enabled": true,
+    "value_mean": 13.239235877990723,
+    "value_std": 14.45257568359375
+  },
+  "output_files": {
+    "history_csv": "/root/Smart-Home-Assistant-qianlong/Two-tower/output/exp_decoder_bridge_d0_d3_20260430_1531/D3_scale0_query_temporal_weights_seed2/training_history.csv",
+    "history_json": "/root/Smart-Home-Assistant-qianlong/Two-tower/output/exp_decoder_bridge_d0_d3_20260430_1531/D3_scale0_query_temporal_weights_seed2/training_history.json",
+    "model_config": "/root/Smart-Home-Assistant-qianlong/Two-tower/output/exp_decoder_bridge_d0_d3_20260430_1531/D3_scale0_query_temporal_weights_seed2/model_config.json",
+    "checkpoints": "/root/Smart-Home-Assistant-qianlong/Two-tower/output/exp_decoder_bridge_d0_d3_20260430_1531/D3_scale0_query_temporal_weights_seed2/checkpoints",
+    "val_predictions_csv": "/root/Smart-Home-Assistant-qianlong/Two-tower/output/exp_decoder_bridge_d0_d3_20260430_1531/D3_scale0_query_temporal_weights_seed2/best_model_val_predictions.csv",
+    "val_prediction_plot": "/root/Smart-Home-Assistant-qianlong/Two-tower/output/exp_decoder_bridge_d0_d3_20260430_1531/D3_scale0_query_temporal_weights_seed2/best_model_val_time_by_device.png",
+    "val_time_by_device_plot": "/root/Smart-Home-Assistant-qianlong/Two-tower/output/exp_decoder_bridge_d0_d3_20260430_1531/D3_scale0_query_temporal_weights_seed2/best_model_val_time_by_device.png",
+    "val_error_by_horizon_plot": "/root/Smart-Home-Assistant-qianlong/Two-tower/output/exp_decoder_bridge_d0_d3_20260430_1531/D3_scale0_query_temporal_weights_seed2/best_model_val_error_by_horizon.png",
+    "val_scatter_plot": "/root/Smart-Home-Assistant-qianlong/Two-tower/output/exp_decoder_bridge_d0_d3_20260430_1531/D3_scale0_query_temporal_weights_seed2/best_model_val_scatter.png",
+    "test_predictions_csv": "/root/Smart-Home-Assistant-qianlong/Two-tower/output/exp_decoder_bridge_d0_d3_20260430_1531/D3_scale0_query_temporal_weights_seed2/best_model_test_predictions.csv",
+    "test_prediction_plot": "/root/Smart-Home-Assistant-qianlong/Two-tower/output/exp_decoder_bridge_d0_d3_20260430_1531/D3_scale0_query_temporal_weights_seed2/best_model_test_time_by_device.png",
+    "test_time_by_device_plot": "/root/Smart-Home-Assistant-qianlong/Two-tower/output/exp_decoder_bridge_d0_d3_20260430_1531/D3_scale0_query_temporal_weights_seed2/best_model_test_time_by_device.png",
+    "test_error_by_horizon_plot": "/root/Smart-Home-Assistant-qianlong/Two-tower/output/exp_decoder_bridge_d0_d3_20260430_1531/D3_scale0_query_temporal_weights_seed2/best_model_test_error_by_horizon.png",
+    "test_scatter_plot": "/root/Smart-Home-Assistant-qianlong/Two-tower/output/exp_decoder_bridge_d0_d3_20260430_1531/D3_scale0_query_temporal_weights_seed2/best_model_test_scatter.png"
+  },
+  "val_prediction_metrics": {
+    "mae": 2.5435643196105957,
+    "rmse": 5.020506381988525,
+    "num_points": 20880
+  },
+  "test_prediction_metrics": {
+    "mae": 1.704132080078125,
+    "rmse": 3.2102344036102295,
+    "num_points": 21384
+  }
+}

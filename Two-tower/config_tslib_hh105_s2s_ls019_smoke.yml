@@ -1,0 +1,76 @@
+control:
+  data_name: SmartHome
+  model_name: tslib_dlinear
+  subset: hh105-20120720-20130725-LS019-s2s-next4-TSLib-DLinear-smoke
+  batch_size: 64
+  num_workers: 4
+  seed: 2
+  run_lock: true
+
+dataset:
+  data_dir: /root/autodl-tmp/casas_hh_ls_20120720_20130725/splits
+  train_csv: hh105_20120720_20130725_18LS_train.csv
+  val_csv: hh105_20120720_20130725_18LS_val.csv
+  test_csv: hh105_20120720_20130725_18LS_test.csv
+  batch_size: 64
+  num_workers: 4
+  pin_memory: true
+  dataset_mode: single_device_forecast
+  normalize_values: true
+  value_normalization: per_device
+
+single_device_task:
+  target_sensor: LS019
+  hist_events: 32
+  pred_events: 4
+  context_max_len: 32
+  include_aux_context: false
+
+model:
+  family: tslib
+  tslib_model: DLinear
+  tslib_root: external/Time-Series-Library
+  seq_len: 32
+  context_max_len: 32
+  pred_len: 4
+  enc_in: 1
+  d_model: 64
+  d_ff: 128
+  e_layers: 2
+  n_heads: 4
+  dropout: 0.1
+  moving_avg: 25
+  top_k: 3
+  num_kernels: 6
+  down_sampling_layers: 3
+  down_sampling_window: 2
+  down_sampling_method: avg
+  patch_len: 8
+  patch_stride: 4
+
+loss:
+  binary_weight: 0.0
+  count_weight: 0.0
+  tte_weight: 0.0
+  reg_weight: 1.0
+  use_uncertainty: false
+
+optimizer:
+  name: Adam
+  lr: 0.001
+  weight_decay: 0.0
+
+scheduler:
+  name: none
+
+train:
+  epochs: 1
+  grad_clip: 1.0
+  device: cuda
+  early_stop: false
+  patience: 5
+
+checkpoint:
+  dir: output/exp_tslib_hh105_s2s_20120720_20130725/smoke_dlinear_ls019_seed2
+  resume: false
+  save_best: true

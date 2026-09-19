@@ -1,0 +1,16 @@
+{
+  "status": "completed",
+  "end_time": "2026-02-08 12:56:45",
+  "total_epochs": 50,
+  "best_val_loss": 3.8232335736842074,
+  "final_train_loss": 2.4546139778972287,
+  "final_val_loss": 4.937086766457898,
+  "total_time_sec": 83080.43,
+  "best_epoch": 1,
+  "output_files": {
+    "history_csv": "Two-tower/dotproduct/training_history.csv",
+    "history_json": "Two-tower/dotproduct/training_history.json",
+    "model_config": "Two-tower/dotproduct/model_config.json",
+    "checkpoints": "Two-tower/dotproduct/checkpoints"
+  }
+}

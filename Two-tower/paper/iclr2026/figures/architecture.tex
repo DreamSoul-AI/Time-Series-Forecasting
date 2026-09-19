@@ -1,0 +1,59 @@
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+    font=\small,
+    node distance=7mm and 9mm,
+    box/.style={
+        draw,
+        rounded corners=2pt,
+        align=center,
+        minimum height=9mm,
+        inner xsep=5pt,
+        fill=lightgray
+    },
+    context/.style={box,draw=contextblue,fill=contextblue!8},
+    semantic/.style={box,draw=semanticgreen,fill=semanticgreen!8},
+    query/.style={box,draw=queryorange,fill=queryorange!9},
+    output/.style={box,draw=black,fill=black!4},
+    arrow/.style={-{Latex[length=2.2mm]},thick}
+]
+    \node[context] (events) {Past irregular events\\$(d_i,t_i,v_i)_{i=1}^{L}$};
+    \node[semantic, below=of events] (descriptions)
+        {Device/home descriptions\\type, room, function, layout};
+    \node[query, below=of descriptions] (queries)
+        {Future event queries\\$(d_j,\tau_j)_{j=1}^{N}$};
+
+    \node[context, right=of events] (contexttokens)
+        {Context tokens\\value + time + semantics};
+    \node[semantic, right=of descriptions] (encoder)
+        {Frozen text encoder\\+ trainable projection};
+    \node[query, right=of queries] (querytokens)
+        {Query tokens\\device semantics + time};
+
+    \node[context, right=of contexttokens] (backbone)
+        {Query-independent\\context backbone};
+    \node[semantic, right=of encoder] (shared)
+        {Shared semantic identity\\optional seen-ID residual};
+    \node[query, right=of querytokens] (querytower)
+        {Lightweight\\query tower};
+
+    \node[output, right=14mm of shared] (interaction)
+        {Semantic relevance gate\\+ layout-aware late interaction};
+    \node[output, right=of interaction] (prediction)
+        {Queried values\\$\widehat{v}_{1:N}$};
+
+    \draw[arrow,contextblue] (events) -- (contexttokens);
+    \draw[arrow,semanticgreen] (descriptions) -- (encoder);
+    \draw[arrow,queryorange] (queries) -- (querytokens);
+
+    \draw[arrow,semanticgreen] (encoder) -- (shared);
+    \draw[arrow,semanticgreen] (shared) |- (contexttokens);
+    \draw[arrow,semanticgreen] (shared) |- (querytokens);
+
+    \draw[arrow,contextblue] (contexttokens) -- (backbone);
+    \draw[arrow,queryorange] (querytokens) -- (querytower);
+    \draw[arrow,contextblue] (backbone) -| (interaction);
+    \draw[arrow,queryorange] (querytower) -| (interaction);
+    \draw[arrow] (interaction) -- (prediction);
+\end{tikzpicture}%
+}
+

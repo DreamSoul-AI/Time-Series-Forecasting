@@ -1,0 +1,100 @@
+\section{Protocol Construction}
+\label{app:protocol}
+
+For each home, events are sorted by original timestamp and split chronologically
+before windows are constructed. For anchor $a$, context contains events in
+$[a-H,a)$ and evaluation queries contain every eligible numerical event in
+$(a,a+F]$. Anchors without a valid context or query are discarded. No event from
+validation or test is used to compute a device mean, standard deviation,
+vocabulary, or hyperparameter.
+
+\begin{verbatim}
+for home in homes:
+    train, val, test = chronological_split(events[home], 0.8, 0.1, 0.1)
+    statistics = fit_normalization(train)
+    for split in [train, val, test]:
+        for anchor in anchors(split):
+            context = events_in(split, anchor-H, anchor)
+            query = numeric_events_in(split, anchor, anchor+F)
+            emit(context, query, statistics)
+\end{verbatim}
+
+Training may subsample queries with inverse-frequency device weights.
+Validation and test never subsample: all models receive the same serialized
+query keys $(u,d,\tau)$, and alignment is asserted before metric computation.
+
+\section{Semantic Description Template}
+\label{app:descriptions}
+
+Every device description follows one fixed template:
+\begin{quote}
+\small
+This device is a \{sensor type\} in the \{room\} of a residential home. It
+measures or indicates \{physical function\} in \{unit/state space\}. Nearby or
+functionally related devices include \{audited relations\}. The home contains
+\{audited layout summary\}.
+\end{quote}
+
+Missing fields are written as ``unknown'' rather than inferred from the test
+trace. Raw dataset IDs, target statistics, and future values are never included.
+If a floorplan is converted to text by a vision--language model, the generated
+room assignments are manually audited and stored with model/version provenance.
+
+\section{Metric Details}
+\label{app:metrics}
+
+For device $d$, training-only statistics are
+\begin{equation}
+    \mu_d=\frac{1}{N_d^{\mathrm{tr}}}\sum_{i:d_i=d}y_i,\qquad
+    \sigma_d=\sqrt{\frac{1}{N_d^{\mathrm{tr}}}
+      \sum_{i:d_i=d}(y_i-\mu_d)^2}.
+\end{equation}
+Devices with near-zero variance are handled by the declared floor
+$\sigma_d\leftarrow\max(\sigma_d,\epsilon_\sigma)$. Besides the pooled and macro
+nRMSE definitions in Section~\ref{sec:experiments}, we report
+\begin{equation}
+    \nmae_{\mathrm{pooled}}
+    =\frac{1}{N}\sum_{j=1}^{N}
+      \left|\frac{\widehat{y}_j-y_j}{\sigma_{d_j}}\right|.
+\end{equation}
+Horizon bins are $[0,5)$, $[5,10)$, $[10,15)$, $[15,20)$, $[20,25)$, and
+$[25,30]$ minutes. Every appendix table includes the number of devices and
+queries contributing to each aggregate.
+
+\section{Per-Home and Per-Device Results}
+\label{app:per_device}
+
+\begin{table}[h]
+    \caption{Per-home main-protocol results. This table is populated from the
+    final result registry rather than copied manually from training logs.}
+    \label{tab:per_home_appendix}
+    \centering
+    \small
+    \begin{tabular}{lrrr}
+        \toprule
+        Home & Queries & Last pooled nRMSE & \method{} pooled nRMSE\\
+        \midrule
+        HH101 & \pending{registry} & \pending{registry} & \pending{registry}\\
+        HH102 & \pending{registry} & \pending{registry} & \pending{registry}\\
+        HH103 & \pending{registry} & \pending{registry} & \pending{registry}\\
+        HH104 & \pending{registry} & \pending{registry} & \pending{registry}\\
+        HH105 & \pending{registry} & \pending{registry} & \pending{registry}\\
+        HH106 & \pending{registry} & \pending{registry} & \pending{registry}\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The final supplement additionally includes one row per numerical device with
+raw RMSE, normalized RMSE, normalized MAE, query count, device type, room, and
+description provenance. Reporting all devices is required for the
+``arbitrary-device'' claim.
+
+\section{Additional Ablations}
+
+The final appendix reports: history duration $\{1,2,4,6\}$ hours; text encoder
+choice; frozen versus fine-tuned semantics; seen-ID residual dropout; gate
+regularization; attention versus generated readout; event ordering; maximum
+context length; grid resolution for regular baselines; low-resource target-home
+adaptation; and description corruption. Each ablation changes one declared
+factor while preserving serialized train/validation/test query keys.
+

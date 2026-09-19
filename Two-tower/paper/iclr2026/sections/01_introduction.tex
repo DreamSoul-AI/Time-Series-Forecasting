@@ -1,0 +1,74 @@
+\section{Introduction}
+\label{sec:introduction}
+
+Many sensing systems do not produce a rectangular time series. A smart home,
+for example, may contain light, temperature, motion, door, and appliance
+sensors, each reporting at its own event times. The observed stream is therefore
+an asynchronous sequence whose active device set and event density change over
+time. A forecasting system must additionally survive deployment changes:
+``sensor 17'' in one home has no numerical relationship to ``sensor 17'' in
+another, even when both devices measure kitchen temperature.
+
+Most forecasting architectures instead assume a fixed collection of variables
+on a regular temporal grid. Patch-based, inverted, linear, and multiscale
+forecasters have made substantial progress under this setting
+\citep{nie2023patchtst,zeng2023dlinear,liu2024itransformer,
+wang2024timemixer}. Applying them to event streams requires a choice of grid,
+an imputation rule, and a fixed channel vocabulary. A fine grid preserves
+timing but is highly sparse; a coarse grid is cheaper but can merge or discard
+events. Models for irregularly sampled time series avoid some of these
+assumptions \citep{che2018grud,shukla2021mtan,horn2020seft,
+zhang2022raindrop}, but are commonly evaluated with a fixed variable set and
+classification or fixed-output prediction heads.
+
+We consider a complementary interface. At an anchor time, the model consumes
+the past events and answers a set of future \emph{event queries}, each specifying
+a target device and timestamp. This interface preserves original event times
+and makes the output shape depend on the requested queries rather than the
+number of devices installed in a particular home. It is also deliberately
+scoped: the future query times are supplied to the model; predicting event
+occurrence or generating a future event stream is outside the present task.
+
+The interface alone does not solve deployment shift. A learned lookup table
+assigns unrelated vectors to functionally similar devices in different homes
+and has no entry for a new device. It also gives the decoder little basis for
+deciding whether, say, a motion event in the kitchen is more useful to a kitchen
+temperature query than a light event in a distant bedroom. Our preliminary
+experiments expose both symptoms. Increasing history from four to six hours
+does not improve accuracy, and adding all heterogeneous context devices can be
+worse than using only the queried device. On a representative multi-type
+protocol, a last-value predictor also outperforms two learned ID-only models
+(Section~\ref{sec:preliminary}). These are not merely optimization details:
+they indicate that context volume is being mistaken for context relevance.
+
+We propose \method{} (\textbf{Sem}antic \textbf{E}vent-\textbf{Q}uery
+forecasting), illustrated in Figure~\ref{fig:architecture}. Each device and
+home is described by text derived from sensor metadata and, when available,
+floorplan descriptions. A frozen text encoder maps these descriptions to a
+shared semantic space, followed by a small trainable projection. The same
+semantic vector conditions both the context and query towers. A
+query-conditioned relevance gate suppresses unrelated events, after which a
+layout-aware late-interaction module reads the context representation. A
+home-specific ID residual is optional and is disabled for zero-shot evaluation,
+so predictions for a held-out home cannot depend on target-home lookup entries.
+
+Our intended contributions are:
+
+\begin{enumerate}
+    \item We formulate irregular multi-device forecasting as a common
+    event-query interface, preserving event timestamps and supporting arbitrary
+    context-device subsets and future device--time queries.
+    \item We introduce a semantic, relevance-aware late-interaction model that
+    shares device identity across homes while retaining a query-independent
+    context representation.
+    \item We define a six-home evaluation that separates within-home accuracy
+    from leave-one-home-out generalization and reports pooled, macro,
+    per-device, per-type, and horizon-stratified errors.
+\end{enumerate}
+
+The paper is organized as follows. Sections~\ref{sec:related}
+and~\ref{sec:problem} position and formalize the task.
+Section~\ref{sec:method} presents \method{}.
+Sections~\ref{sec:experiments}--\ref{sec:analysis} define the evaluation,
+report results, and discuss limitations.
+

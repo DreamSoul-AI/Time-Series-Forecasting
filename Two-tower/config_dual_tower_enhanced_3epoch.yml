@@ -1,0 +1,85 @@
+# Dual-Tower 模型配置（3 epoch 快速实验）
+# 基于 config_dual_tower_enhanced.yml，仅将训练轮数改为 3
+
+control:
+  data_name: SmartHome
+  model_name: dual_tower_enhanced
+  subset: hh105-2015-18LS
+  batch_size: 64
+  num_workers: 2
+  seed: 0
+
+model:
+  d_model: 128
+  num_sensors: 18
+  context_backbone: timemixer_full
+  context_layers: 3
+  context_max_len: 864
+  down_sampling_window: 2
+  down_sampling_layers: 3
+  moving_avg: 25
+  channel_independence: true
+  enable_seq_mixing: true
+  seq_mixing_layers: 3
+  rff_dim: 32
+  rff_scale: 0.01
+  query_mlp_layers: 3
+  query_mlp_hidden: 128
+  pred_len: 288
+
+query_config:
+  history_window_sec: 259200
+  context_max_len: 864
+  query_max_len: 288
+  query_mode: random
+  count_delta: 300
+  query_span_sec: 86400
+  min_queries: 1
+
+dataset:
+  data_dir: /root/Smart-Home-Assistant-pushu/Two-tower/data
+  train_csv: data_2015_18LS_train.csv
+  val_csv: data_2015_18LS_val.csv
+  test_csv: data_2015_18LS_test.csv
+  batch_size: 64
+  num_workers: 2
+  pin_memory: true
+
+loss:
+  binary_weight: 0.0
+  count_weight: 0.0
+  tte_weight: 0.0
+  reg_weight: 1.0
+  use_uncertainty: false
+
+optimizer:
+  name: Adam
+  lr: 0.000008
+  weight_decay: 0.01
+
+scheduler:
+  name: StepLR
+  step_size: 10
+  gamma: 0.1
+
+train:
+  epochs: 3
+  log_interval: 500
+  val_interval: 100
+  grad_clip: 1.0
+  device: cuda
+  tensorboard: false
+  early_stop: true
+  patience: 5
+
+checkpoint:
+  dir: output/exp/dual_tower_enhanced
+  resume: false
+  save_best: true
+
+cache_dir: data/cache/hh105_greenfield
+use_cache: false
+save_cache: false
+max_samples: 0
+init_seed: 0
+num_experiments: 1

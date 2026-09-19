@@ -1,0 +1,150 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{Main within-home evaluation}
+
+Table~\ref{tab:main_within} is the primary accuracy table. A successful result
+must improve pooled nRMSE without hiding regressions in macro nRMSE. The
+per-home columns prevent one dense home from dominating the conclusion.
+
+\begin{table}[t]
+    \caption{Within-home forecasting under the frozen six-home protocol.
+    Mean$\pm$standard deviation over three seeds; lower is better. The final
+    manuscript will bold the best result and underline the best external
+    baseline only after all aligned runs finish.}
+    \label{tab:main_within}
+    \centering
+    \small
+    \resizebox{\linewidth}{!}{%
+    \begin{tabular}{lcccc}
+        \toprule
+        Model & Pooled nRMSE & Macro nRMSE & nMAE & Queries/s\\
+        \midrule
+        Last & \pending{aligned run} & \pending{aligned run}
+             & \pending{aligned run} & --\\
+        EMA & \pending{aligned run} & \pending{aligned run}
+            & \pending{aligned run} & --\\
+        DLinear & \pending{aligned run} & \pending{aligned run}
+                & \pending{aligned run} & \pending{profile}\\
+        PatchTST & \pending{aligned run} & \pending{aligned run}
+                 & \pending{aligned run} & \pending{profile}\\
+        TimeMixer & \pending{aligned run} & \pending{aligned run}
+                  & \pending{aligned run} & \pending{profile}\\
+        GRU-D & \pending{aligned run} & \pending{aligned run}
+              & \pending{aligned run} & \pending{profile}\\
+        mTAN & \pending{aligned run} & \pending{aligned run}
+             & \pending{aligned run} & \pending{profile}\\
+        SeFT & \pending{aligned run} & \pending{aligned run}
+             & \pending{aligned run} & \pending{profile}\\
+        ID-only event-query & \pending{aligned run} & \pending{aligned run}
+                            & \pending{aligned run} & \pending{profile}\\
+        \method{} (semantic only) & \pending{main result}
+            & \pending{main result} & \pending{main result} & \pending{profile}\\
+        \method{} (+ ID residual) & \pending{main result}
+            & \pending{main result} & \pending{main result} & \pending{profile}\\
+        \bottomrule
+    \end{tabular}}
+\end{table}
+
+\subsection{Held-out-home generalization}
+
+Table~\ref{tab:loho} tests the central deployment claim. The ID-only baseline
+maps every target-home device to a shared unknown token; it therefore measures
+what can transfer without semantic identity. Type-only semantics test whether
+room and functional descriptions provide information beyond a coarse sensor
+class.
+
+\begin{table}[t]
+    \caption{Leave-one-home-out pooled nRMSE. No event or raw device ID from the
+    target home is used for training or model selection. Lower is better.}
+    \label{tab:loho}
+    \centering
+    \small
+    \resizebox{\linewidth}{!}{%
+    \begin{tabular}{lcccc}
+        \toprule
+        Held-out home & Last & ID-only/UNK & Type only & \method{} semantic\\
+        \midrule
+        HH101 & \pending{run} & \pending{run} & \pending{run} & \pending{run}\\
+        HH102 & \pending{run} & \pending{run} & \pending{run} & \pending{run}\\
+        HH103 & \pending{run} & \pending{run} & \pending{run} & \pending{run}\\
+        HH104 & \pending{run} & \pending{run} & \pending{run} & \pending{run}\\
+        HH105 & \pending{run} & \pending{run} & \pending{run} & \pending{run}\\
+        HH106 & \pending{run} & \pending{run} & \pending{run} & \pending{run}\\
+        \midrule
+        Macro across homes & \pending{mean$\pm$std} & \pending{mean$\pm$std}
+                           & \pending{mean$\pm$std} & \pending{mean$\pm$std}\\
+        \bottomrule
+    \end{tabular}}
+\end{table}
+
+\subsection{Semantic mechanism ablation}
+
+\begin{table}[t]
+    \caption{Ablating semantic identity and relevance selection. ``Shuffled''
+    permutes descriptions across devices within each type. Results use the
+    frozen within-home and leave-one-home-out protocols.}
+    \label{tab:semantic_ablation}
+    \centering
+    \small
+    \resizebox{\linewidth}{!}{%
+    \begin{tabular}{lccc}
+        \toprule
+        Representation/readout & Within-home pooled & LOHO pooled
+                                & Injection $\Delta$\\
+        \midrule
+        Raw ID + attention & \pending{run} & \pending{run} & \pending{run}\\
+        Type only + attention & \pending{run} & \pending{run} & \pending{run}\\
+        Shuffled descriptions & \pending{run} & \pending{run} & \pending{run}\\
+        Semantics, no gate & \pending{run} & \pending{run} & \pending{run}\\
+        Semantics + gate, attention readout & \pending{run} & \pending{run}
+                                            & \pending{run}\\
+        \method{} full & \pending{run} & \pending{run} & \pending{run}\\
+        \bottomrule
+    \end{tabular}}
+\end{table}
+
+\subsection{Verified preliminary evidence}
+\label{sec:preliminary}
+
+Before freezing the six-home semantic protocol, we ran three diagnostic studies
+with ID-only models. They motivate the method but are \emph{not} mixed into the
+main tables because their history, context, or query construction differs.
+
+\paragraph{Strong simple baseline.}
+On 305,240 aligned queries from one representative multi-type home, Last
+outperforms both learned models (Table~\ref{tab:prelim_baselines}). The result
+rules out presenting the current ID-only architecture as a competitive final
+method and establishes persistence as a mandatory baseline.
+
+\begin{table}[t]
+    \caption{Verified preliminary multi-type comparison on an identical set of
+    305,240 queries from HH105. These single-seed numbers are diagnostic, not
+    final main-protocol results.}
+    \label{tab:prelim_baselines}
+    \centering
+    \small
+    \begin{tabular}{lrrr}
+        \toprule
+        Model & Pooled nRMSE & Macro nRMSE & Pooled nMAE\\
+        \midrule
+        Last & \textbf{0.7482} & \textbf{0.8113} & \textbf{0.4648}\\
+        ID-only layout-aware model & 0.9357 & 1.0789 & 0.6850\\
+        TimeMixer context model & 1.0690 & 1.1623 & 0.8151\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{More heterogeneous context can hurt.}
+Under a matched single-home ablation, query-device-only context obtains nRMSE
+0.8091, compared with 0.9097 for capped discrete context and 0.9257 for full
+heterogeneous context. This gap motivates the explicit relevance gate in
+Equation~\ref{eq:relevance}; the final experiment asks whether semantics can use
+full context without suffering this degradation.
+
+\paragraph{Longer history is not monotonically better.}
+In a separate light-sensor pilot, pooled nRMSE for one, two, four, and six hours
+is 0.7570, 0.7654, 0.7529, and 0.7736, respectively. Four hours is best, while
+one hour is nearly as accurate. Thus, additional event volume is not a reliable
+substitute for context relevance and motivates the four-hour main protocol.
+

@@ -1,0 +1,130 @@
+\section{Experimental Protocol}
+\label{sec:experiments}
+
+\subsection{Data and task construction}
+
+We use six longitudinal homes (HH101--HH106) from the CASAS smart-home
+collection \citep{cook2013casas}. To control seasonal and duration effects, the
+main protocol uses the common interval from 20 July 2012 to 25 July 2013.
+Each home is split chronologically into 80\% training, 10\% validation, and
+10\% test events. Vocabulary construction, normalization, and description
+auditing use no test events.
+
+Numerical light and temperature devices are query targets. Door, lamp, light,
+motion, motion-area, and temperature devices may appear as context. Unless
+otherwise stated, the history duration is $H=4$ hours and the forecast window is
+$F=30$ minutes. Four hours was selected by validation performance in a
+predeclared single-home pilot and is frozen before multi-home evaluation. The
+model receives events at original timestamp precision; no temporal grid is
+constructed for event-native models.
+
+\begin{table}[t]
+    \caption{Frozen main-protocol summary. Event and device counts are reported
+    from the final immutable data manifest.}
+    \label{tab:protocol}
+    \centering
+    \small
+    \begin{tabular}{ll}
+        \toprule
+        Component & Setting\\
+        \midrule
+        Homes & HH101--HH106\\
+        Common interval & 2012-07-20 to 2013-07-25\\
+        Split & Per-home chronological 80/10/10\\
+        Context window & 4 hours\\
+        Query horizon & 30 minutes\\
+        Query device types & Light, temperature\\
+        Context device types & Door, lamp, light, motion, motion-area, temperature\\
+        Evaluation queries & All observed future numerical events\\
+        Train normalization & Per device, training events only\\
+        Main seeds & \{1,2,3\}\\
+        Event/device counts & \pending{freeze protocol-v3 manifest}\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Queries and context.}
+Training uses a device-balanced query sampler to prevent highly active devices
+from dominating every mini-batch. Evaluation instead includes every eligible
+future numerical event, shared by every compared model. Thus, single-target and
+multi-target evaluations are views of the same query population rather than
+different truncations. Context events are truncated only by a common maximum
+length, retaining the most recent event for every available device before
+filling remaining positions in reverse chronological order.
+
+\subsection{Evaluation settings}
+
+\paragraph{Within-home.}
+A single model is trained jointly on the training partitions of all six homes
+and evaluated on each chronological test partition. This setting measures
+accuracy when each deployment has contributed historical training data.
+
+\paragraph{Leave-one-home-out.}
+For each target home $u^\star$, all of its events and raw device IDs are removed
+from training. Hyperparameters are selected using source-home validation
+partitions, then frozen. The model is evaluated directly on $u^\star$ using
+semantic descriptions. We report all six folds and their macro average. An
+optional low-resource study fine-tunes on the first 1\%, 5\%, or 10\% of the
+target-home training period without touching its validation or test events.
+
+\paragraph{Context shift.}
+Two interventions test whether semantic gating is functional rather than
+decorative. Device removal retains a random fraction of native context devices.
+Device injection adds temporally valid events from semantically unrelated device
+types or a different home, while preserving the target query and its native
+history. Results are reported as accuracy versus removal/injection rate.
+
+\subsection{Baselines and ablations}
+
+We compare four families.
+\begin{itemize}
+    \item \textbf{Non-parametric:} last observation carried forward
+    (Last) and exponential moving average (EMA).
+    \item \textbf{Regular-grid:} DLinear \citep{zeng2023dlinear}, PatchTST
+    \citep{nie2023patchtst}, and TimeMixer \citep{wang2024timemixer}. Grid
+    resolution is validation-selected from 10, 30, and 60 seconds. Missingness
+    masks and elapsed-time channels are supplied, and predictions are evaluated
+    only at the shared original event queries.
+    \item \textbf{Irregular-time:} GRU-D \citep{che2018grud}, mTAN
+    \citep{shukla2021mtan}, SeFT \citep{horn2020seft}, and Raindrop
+    \citep{zhang2022raindrop}, with regression heads and the same event queries.
+    \item \textbf{Internal:} a direct single-tower forecaster, an ID-only
+    event-query model, an attention-only readout, \method{} without the relevance
+    gate, type-only semantics, shuffled descriptions, semantic-only \method{},
+    and \method{} with a seen-ID residual.
+\end{itemize}
+
+Shuffled descriptions preserve vector norms and model size while breaking the
+device--meaning correspondence. This is the key negative control for attributing
+gains to semantics rather than extra parameters.
+
+\subsection{Metrics and model selection}
+
+For test query $j$, define normalized error
+$\epsilon_j=(\widehat{y}_j-y_j)/\sigma_{d_j}$. The primary metric is
+\begin{equation}
+    \nrmse_{\mathrm{pooled}}
+    = \sqrt{\frac{1}{N}\sum_{j=1}^{N}\epsilon_j^2}.
+\end{equation}
+It matches the pooled normalized MSE training objective. To detect poor
+performance on sparse devices, we also report
+\begin{equation}
+    \nrmse_{\mathrm{macro}}
+    = \frac{1}{|\mathcal{D}_{\mathrm{test}}|}
+      \sum_{d\in\mathcal{D}_{\mathrm{test}}}
+      \sqrt{\frac{1}{N_d}\sum_{j:d_j=d}\epsilon_j^2}.
+\end{equation}
+Normalized MAE, raw-unit RMSE, per-device and per-type errors, and six
+five-minute horizon bins are reported as secondary views. Model selection uses
+validation pooled nRMSE only; the test partition is not used for
+hyperparameters.
+
+\paragraph{Optimization and reporting.}
+Models are trained with AdamW, early stopping on validation pooled nRMSE, and
+three fixed random seeds. The learning rate is selected from
+$\{10^{-4},3{\times}10^{-5},8{\times}10^{-6},3{\times}10^{-6}\}$ using the
+source validation partition. We report mean and standard deviation, parameter
+count, peak memory, training time, and evaluated query throughput. Exact
+hardware and all selected hyperparameters will accompany the final result
+manifest.
+

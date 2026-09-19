@@ -1,0 +1,61 @@
+control:
+  data_name: SmartHome
+  model_name: timemixer
+  subset: hh105-2015-LS019-next4-only
+  batch_size: 64
+  num_workers: 2
+  seed: 0
+
+dataset:
+  data_dir: data
+  train_csv: data_2015_18LS_train.csv
+  val_csv: data_2015_18LS_val.csv
+  test_csv: data_2015_18LS_test.csv
+  batch_size: 64
+  num_workers: 2
+  pin_memory: true
+  dataset_mode: single_device_forecast
+  normalize_values: true
+
+single_device_task:
+  target_sensor: LS019
+  hist_events: 32
+  pred_events: 4
+  context_max_len: 864
+  include_aux_context: false
+
+timemixer:
+  hidden_size: 64
+  target_size: 1
+  seq_len: 864
+  pred_len: 4
+  channel_independence: true
+  moving_avg: 25
+  dropout: 0.15
+  decomp_method: moving_avg
+  down_sampling_window: 2
+  down_sampling_layers: 3
+  rff_dim: 16
+  rff_scale: 0.01
+
+optimizer:
+  name: Adam
+  lr: 0.000008
+  weight_decay: 0.01
+
+scheduler:
+  name: StepLR
+  step_size: 10
+  gamma: 0.1
+
+train:
+  epochs: 20
+  grad_clip: 1.0
+  device: cuda
+  early_stop: true
+  patience: 5
+
+checkpoint:
+  dir: output/timemixer_ls019_only
+  resume: false
+  save_best: true

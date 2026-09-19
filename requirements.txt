@@ -1,0 +1,29 @@
+# PyTorch和相关库
+# 注意: PyTorch需要根据系统选择CPU或GPU版本
+# CPU版本: pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+# GPU版本: pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+torch>=2.0.0
+torchvision>=0.15.0
+torchaudio>=2.0.0
+
+# 数据处理
+numpy>=1.24.0
+pandas>=2.0.0
+scipy>=1.10.0
+
+# 配置和工具
+pyyaml>=6.0
+tqdm>=4.65.0
+
+# 数据集和模型
+datasets>=2.12.0
+sentence-transformers>=2.2.0
+
+# 可视化和分析
+matplotlib>=3.7.0
+pillow>=9.5.0
+torchinfo>=1.8.0
+tensorboard>=2.13.0
+
+# 可选依赖（如果需要）
+# scikit-learn>=1.2.0

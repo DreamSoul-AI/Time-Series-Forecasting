@@ -1,0 +1,9 @@
+{
+  "d_model": 64,
+  "num_sensors": 16,
+  "pred_len": 288,
+  "context_layers": 2,
+  "rff_dim": 16,
+  "interaction_type": "dot_product",
+  "total_params": 85761
+}

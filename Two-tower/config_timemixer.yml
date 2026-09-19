@@ -1,0 +1,81 @@
+# TimeMixer 模型配置 (与 Dual-Tower 对比实验)
+# 使用相同的18LS数据集，公平对比
+
+# 控制参数
+control:
+  data_name: SmartHome
+  model_name: timemixer
+  subset: hh105-2015-18LS
+  batch_size: 64
+  num_workers: 2
+  seed: 0
+
+# 数据集配置 - 使用18个LS传感器
+dataset:
+  data_dir: /root/Smart-Home-Assistant-pushu/Two-tower/data
+  train_csv: data_2015_18LS_train.csv
+  val_csv: data_2015_18LS_val.csv
+  test_csv: data_2015_18LS_test.csv
+  batch_size: 64
+  num_workers: 2
+  pin_memory: true
+
+# TimeMixer 模型参数 - 与 Dual-Tower 公平对比
+# Dual-Tower: seq_len=864, pred_len=288, d_model=64
+timemixer:
+  hidden_size: 64          # 与 Dual-Tower d_model 保持一致
+  target_size: 1           # 只预测数值
+  seq_len: 864             # 3天历史 = 864步 (72小时)
+  pred_len: 288            # 1天预测 = 288步 (24小时)
+  # TimeMixer 特定参数
+  channel_independence: true
+  moving_avg: 25
+  dropout: 0.15            # 与 Dual-Tower dropout 一致
+  decomp_method: moving_avg
+  down_sampling_window: 2
+  down_sampling_layers: 3
+
+# 损失函数配置
+loss:
+  binary_weight: 0.0        # 只做回归，不做分类
+  count_weight: 0.0
+  tte_weight: 0.0
+  reg_weight: 1.0
+  use_uncertainty: false
+
+# 优化器配置
+optimizer:
+  name: Adam
+  lr: 0.000008             # 8e-6，与 Dual-Tower 一致
+  weight_decay: 0.01
+
+# 学习率调度器
+scheduler:
+  name: StepLR
+  step_size: 10
+  gamma: 0.1
+
+# 训练配置
+train:
+  epochs: 20
+  log_interval: 10
+  val_interval: 100
+  grad_clip: 1.0
+  device: cuda
+  tensorboard: false
+  early_stop: true
+  patience: 5
+
+# 检查点配置
+checkpoint:
+  dir: output/exp/timemixer
+  resume: false
+  save_best: true
+
+# 其他配置
+cache_dir: data/cache/hh105_greenfield
+use_cache: false
+save_cache: false
+max_samples: 0
+init_seed: 0
+num_experiments: 1

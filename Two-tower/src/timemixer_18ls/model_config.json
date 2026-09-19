@@ -1,0 +1,75 @@
+{
+  "model": "TimeMixer",
+  "parameters": 4960674,
+  "config": {
+    "control": {
+      "data_name": "SmartHome",
+      "model_name": "timemixer",
+      "subset": "hh105-2015-18LS",
+      "batch_size": 64,
+      "num_workers": 2,
+      "seed": 0
+    },
+    "dataset": {
+      "data_dir": "/root/Smart-Home-Assistant-pushu/Two-tower/data",
+      "train_csv": "data_2015_18LS_train.csv",
+      "val_csv": "data_2015_18LS_val.csv",
+      "test_csv": "data_2015_18LS_test.csv",
+      "batch_size": 64,
+      "num_workers": 2,
+      "pin_memory": true
+    },
+    "timemixer": {
+      "hidden_size": 64,
+      "target_size": 1,
+      "seq_len": 864,
+      "pred_len": 288,
+      "channel_independence": true,
+      "moving_avg": 25,
+      "dropout": 0.15,
+      "decomp_method": "moving_avg",
+      "down_sampling_window": 2,
+      "down_sampling_layers": 3
+    },
+    "loss": {
+      "binary_weight": 0.0,
+      "count_weight": 0.0,
+      "tte_weight": 0.0,
+      "reg_weight": 1.0,
+      "use_uncertainty": false
+    },
+    "optimizer": {
+      "name": "Adam",
+      "lr": 8e-06,
+      "weight_decay": 0.01
+    },
+    "scheduler": {
+      "name": "StepLR",
+      "step_size": 10,
+      "gamma": 0.1
+    },
+    "train": {
+      "epochs": 20,
+      "log_interval": 10,
+      "val_interval": 100,
+      "grad_clip": 1.0,
+      "device": "cuda",
+      "tensorboard": false,
+      "early_stop": true,
+      "patience": 5
+    },
+    "checkpoint": {
+      "dir": "output/exp/timemixer",
+      "resume": false,
+      "save_best": true
+    },
+    "cache_dir": "data/cache/hh105_greenfield",
+    "use_cache": false,
+    "save_cache": false,
+    "max_samples": 0,
+    "init_seed": 0,
+    "num_experiments": 1
+  },
+  "best_val_loss": 0.25716374216712695,
+  "training_status": "completed"
+}

@@ -1,0 +1,11 @@
+Training Loss Curve Summary
+==================================================
+
+Total Epochs: 16
+Best Val Loss: 3.440846 (Epoch 11)
+Final Train Loss: 2.687471
+Final Val Loss: 3.446190
+Overfitting Ratio (Val/Train): 1.28
+Total Training Time: 1.29 hours
+
+Loss Curve saved to: loss_curves.png

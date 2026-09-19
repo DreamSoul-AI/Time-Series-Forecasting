@@ -1,0 +1,45 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Regular-grid forecasting.}
+Recent long-horizon forecasters tokenize temporal patches
+\citep{nie2023patchtst}, invert the time/variable axes
+\citep{liu2024itransformer}, mix multiple temporal resolutions
+\citep{wang2024timemixer}, or revisit simple linear maps
+\citep{zeng2023dlinear}. These models provide important external baselines, but
+their standard input is a dense tensor with fixed temporal and variate axes.
+For asynchronous sensor events, the grid construction itself becomes a modeling
+decision. We compare against grid models under declared resolutions and include
+missingness masks and elapsed-time channels where applicable.
+
+\paragraph{Irregularly sampled time series.}
+GRU-D learns decay mechanisms from missingness masks and time gaps
+\citep{che2018grud}. mTAN represents sparse observations at continuous query
+times through learned time embeddings and attention
+\citep{shukla2021mtan}. SeFT treats observations as a set, improving scalability
+for unaligned series \citep{horn2020seft}, while Raindrop constructs
+sample-specific sensor graphs \citep{zhang2022raindrop}. These methods establish
+that timestamps, masks, and observation sets can replace naive imputation.
+Our focus differs in two respects: the output is an arbitrary set of future
+device--time value queries, and the device vocabulary itself changes across
+deployments.
+
+\paragraph{Semantic and conditional representations.}
+Sentence encoders produce comparable vectors for textual descriptions
+\citep{reimers2019sbert}; vision--language models can additionally convert
+visual layout evidence into language-aligned representations
+\citep{radford2021clip}. We use such encoders as frozen, offline feature
+extractors rather than fine-tuning them on sensor traces. This preserves a
+shared description space while keeping the forecasting model small.
+Hypernetworks generate instance-conditioned parameters
+\citep{ha2017hypernetworks}; \method{} uses the related idea of generating a
+query-specific readout from the observed context layout. Unlike a fixed
+spatial graph, the resulting interaction depends on the current device set,
+timestamps, and semantic query.
+
+\paragraph{Smart-home sensing.}
+The CASAS platform provides longitudinal, multi-device smart-home streams and
+metadata \citep{cook2013casas}. Prior smart-home work often emphasizes activity
+recognition. We instead study numerical event-value forecasting across homes,
+while treating discrete devices such as motion and doors as potential context.
+

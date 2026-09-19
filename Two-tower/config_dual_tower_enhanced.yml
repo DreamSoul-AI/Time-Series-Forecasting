@@ -1,0 +1,100 @@
+# Dual-Tower 模型配置（增强版 - 参考 TimeMixer 架构）
+# 关键改进：增加序列级别混合层，提升模型容量
+
+# 控制参数
+control:
+  data_name: SmartHome
+  model_name: dual_tower_enhanced
+  subset: hh105-2015-18LS
+  batch_size: 64
+  num_workers: 2
+  seed: 0
+
+# 模型架构 - 增强版
+model:
+  d_model: 128           # 64 → 128 (2x 增加容量)
+  num_sensors: 18        # 18个LS传感器
+  context_backbone: timemixer_full  # 使用完整 TimeMixer 作为 context backbone
+  # TimeMixer PDM 参数
+  context_layers: 3       # 2 → 3 (增加层数)
+  context_max_len: 864   # 3天历史 = 864步
+  down_sampling_window: 2
+  down_sampling_layers: 3
+  moving_avg: 25
+  channel_independence: true
+  # 新增：序列级别混合（参考 TimeMixer）
+  enable_seq_mixing: true
+  seq_mixing_layers: 3
+  # RFF 参数
+  rff_dim: 32            # 16 → 32
+  rff_scale: 0.01
+  # Query MLP 参数 - 大幅增强
+  query_mlp_layers: 3     # 2 → 3
+  query_mlp_hidden: 128    # 64 → 128
+  # 预测长度
+  pred_len: 288
+
+# 数据集查询配置 - 对齐 TimeMixer (3天输入 -> 1天预测)
+query_config:
+  history_window_sec: 259200  # 3天 = 72小时 = 259200秒
+  context_max_len: 864        # 3天历史
+  query_max_len: 288         # 1天预测 (288步)
+  query_mode: random          # 训练时随机查询
+  count_delta: 300           # 5分钟/步
+  query_span_sec: 86400      # 24小时预测跨度
+  min_queries: 1
+
+# 数据集加载配置 - 使用18个LS传感器
+dataset:
+  data_dir: /root/Smart-Home-Assistant-pushu/Two-tower/data
+  train_csv: data_2015_18LS_train.csv
+  val_csv: data_2015_18LS_val.csv
+  test_csv: data_2015_18LS_test.csv
+  batch_size: 64
+  num_workers: 2
+  pin_memory: true
+
+# 损失函数配置 (Regression Only)
+loss:
+  binary_weight: 0.0
+  count_weight: 0.0
+  tte_weight: 0.0
+  reg_weight: 1.0
+  use_uncertainty: false
+
+# 优化器配置
+optimizer:
+  name: Adam
+  lr: 0.000008          # 8e-6
+  weight_decay: 0.01
+
+# 学习率调度器
+scheduler:
+  name: StepLR
+  step_size: 10
+  gamma: 0.1
+
+# 训练配置
+train:
+  epochs: 30            # 增加 epoch
+  log_interval: 10
+  val_interval: 100
+  grad_clip: 1.0
+  device: cuda
+  tensorboard: false
+  early_stop: true
+  patience: 5
+
+# 检查点配置
+checkpoint:
+  dir: output/exp/dual_tower_enhanced
+  resume: false
+  save_best: true
+
+# 其他配置
+cache_dir: data/cache/hh105_greenfield
+use_cache: false
+save_cache: false
+max_samples: 0
+init_seed: 0
+num_experiments: 1

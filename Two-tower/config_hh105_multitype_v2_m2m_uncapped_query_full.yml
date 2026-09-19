@@ -1,0 +1,169 @@
+checkpoint:
+  dir: output/hh105_multitype_v2_m2m_uncapped_query_full
+  resume: false
+  save_best: true
+control:
+  batch_size: 64
+  data_name: SmartHome
+  model_name: dual_tower
+  num_workers: 2
+  run_lock: true
+  seed: 2
+  subset: hh105-multitype-v2-m2m-uncapped-query-full
+dataset:
+  batch_size: 64
+  data_dir: /root/Smart-Home-Assistant-pushu/Two-tower/data/casas_multitype_v2
+  train_csv: hh105_multitype_v2_train.csv
+  val_csv: hh105_multitype_v2_val.csv
+  test_csv: hh105_multitype_v2_test.csv
+  dataset_mode: event_query
+  normalize_values: true
+  value_normalization: per_device
+  num_workers: 2
+  pad_context_to_max: true
+  pin_memory: true
+experiment_note: Protocol v2 M2M full run. Context uses its computationally motivated
+  32-events-per-device cap; query is uncapped within the full 30-minute horizon. A
+  time-uniform 5-minute anchor interval makes all device rates contribute evenly while
+  preserving full-window targets.
+loss:
+  binary_weight: 0.0
+  count_weight: 0.0
+  tte_weight: 0.0
+  reg_weight: 1.0
+  regression_loss: mse
+  use_uncertainty: false
+model:
+  attention_heads: 4
+  channel_independence: true
+  context_backbone: timemixer_full
+  context_layers: 2
+  context_max_len: 1192
+  d_model: 64
+  down_sampling_layers: 3
+  down_sampling_window: 2
+  dropout: 0.25
+  head_mode: linear
+  interaction_mode: cross_attention
+  moving_avg: 25
+  num_sensors: 1
+  pred_len: 421
+  prediction_mode: query_decoder
+  query_decoder_delta_scale: 1.0
+  query_decoder_mode: metadata_attention_hypernetwork
+  metadata_attn_use_value: true
+  metadata_attn_concat_query: false
+  metadata_attn_direct_score: true
+  query_input_mode: explicit_future
+  query_mlp_hidden: 64
+  query_mlp_layers: 2
+  query_tower_mode: mlp
+  rff_dim: 16
+  rff_scale: 0.01
+  timemixer_decoder_scales:
+  - 0
+  timemixer_pred_len: 421
+  use_role_embedding: true
+optimizer:
+  name: Adam
+  lr: 8.0e-06
+  weight_decay: 0.05
+query_config:
+  context_max_len: 1192
+  context_per_device_cap: 32
+  context_sensors:
+  - D002
+  - D005
+  - L001
+  - L005
+  - L006
+  - LS001
+  - LS002
+  - LS003
+  - LS004
+  - LS005
+  - LS006
+  - LS007
+  - LS008
+  - LS010
+  - LS011
+  - LS012
+  - LS013
+  - LS014
+  - LS015
+  - LS016
+  - LS017
+  - LS018
+  - LS019
+  - M002
+  - M003
+  - M004
+  - M005
+  - M006
+  - M007
+  - M008
+  - M010
+  - M012
+  - M013
+  - M014
+  - M017
+  - M018
+  - MA001
+  - MA011
+  - MA015
+  - MA016
+  - MA019
+  - T101
+  - T102
+  - T103
+  - T104
+  - T105
+  anchor_interval_sec: 300
+  count_delta: 300
+  history_window_sec: 21600
+  min_queries: 1
+  per_device_event_order: time
+  query_max_len: 421
+  query_mode: first
+  query_per_device_cap: null
+  query_sensors:
+  - LS001
+  - LS002
+  - LS003
+  - LS004
+  - LS005
+  - LS006
+  - LS007
+  - LS008
+  - LS010
+  - LS011
+  - LS012
+  - LS013
+  - LS014
+  - LS015
+  - LS016
+  - LS017
+  - LS018
+  - LS019
+  - T101
+  - T102
+  - T103
+  - T104
+  - T105
+  query_span_sec: 1800
+scheduler:
+  name: StepLR
+  step_size: 10
+  gamma: 0.1
+train:
+  device: cuda
+  epochs: 20
+  early_stop: true
+  grad_clip: 1.0
+  log_interval: 1
+  max_train_batches: null
+  max_val_batches: null
+  max_artifact_batches: null
+  patience: 10
+  tensorboard: false
+  val_interval: 1

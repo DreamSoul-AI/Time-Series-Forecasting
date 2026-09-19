@@ -1,0 +1,236 @@
+{
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_loss": 127.74456076633335,
+      "val_loss": 70.75427520784558,
+      "lr": 8e-06,
+      "epoch_time_sec": 294.09109807014465,
+      "total_time_sec": 294.09110379219055
+    },
+    {
+      "epoch": 2,
+      "train_loss": 41.02390662621433,
+      "val_loss": 18.786786653037765,
+      "lr": 8e-06,
+      "epoch_time_sec": 294.7876179218292,
+      "total_time_sec": 589.0462424755096
+    },
+    {
+      "epoch": 3,
+      "train_loss": 9.801457455095939,
+      "val_loss": 3.041892822099547,
+      "lr": 8e-06,
+      "epoch_time_sec": 294.7414939403534,
+      "total_time_sec": 883.9641637802124
+    },
+    {
+      "epoch": 4,
+      "train_loss": 4.683949720151634,
+      "val_loss": 3.574014166990916,
+      "lr": 8e-06,
+      "epoch_time_sec": 294.11924934387207,
+      "total_time_sec": 1178.263167142868
+    },
+    {
+      "epoch": 5,
+      "train_loss": 5.088935644722891,
+      "val_loss": 3.840777480194711,
+      "lr": 8e-06,
+      "epoch_time_sec": 294.0885651111603,
+      "total_time_sec": 1472.3518187999725
+    },
+    {
+      "epoch": 6,
+      "train_loss": 7.644385643073329,
+      "val_loss": 14.505254034303192,
+      "lr": 8e-06,
+      "epoch_time_sec": 294.75652384757996,
+      "total_time_sec": 1767.108374595642
+    },
+    {
+      "epoch": 7,
+      "train_loss": 11.166284662470964,
+      "val_loss": 1.332907103256792,
+      "lr": 8e-06,
+      "epoch_time_sec": 293.93083095550537,
+      "total_time_sec": 2061.03923869133
+    },
+    {
+      "epoch": 8,
+      "train_loss": 1.658221037200964,
+      "val_loss": 0.5300966465575063,
+      "lr": 8e-06,
+      "epoch_time_sec": 293.50682854652405,
+      "total_time_sec": 2354.7187576293945
+    },
+    {
+      "epoch": 9,
+      "train_loss": 1.128426227164665,
+      "val_loss": 0.4381907102293693,
+      "lr": 8e-06,
+      "epoch_time_sec": 294.7842028141022,
+      "total_time_sec": 2649.689576625824
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.9384079589696508,
+      "val_loss": 0.3818374020803688,
+      "lr": 8e-06,
+      "epoch_time_sec": 294.59243965148926,
+      "total_time_sec": 2944.454993247986
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.7873802022667792,
+      "val_loss": 0.29372443870888054,
+      "lr": 8e-07,
+      "epoch_time_sec": 293.6480152606964,
+      "total_time_sec": 3238.2789640426636
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.7684086140006285,
+      "val_loss": 0.29207250101364446,
+      "lr": 8e-07,
+      "epoch_time_sec": 293.55218052864075,
+      "total_time_sec": 3531.999837398529
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.7590118537322925,
+      "val_loss": 0.29450632688692874,
+      "lr": 8e-07,
+      "epoch_time_sec": 293.6296784877777,
+      "total_time_sec": 3825.8002829551697
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.7489618178218108,
+      "val_loss": 0.2800774864541988,
+      "lr": 8e-07,
+      "epoch_time_sec": 293.24969148635864,
+      "total_time_sec": 4119.050022125244
+    },
+    {
+      "epoch": 15,
+      "train_loss": 0.7402665678650636,
+      "val_loss": 0.2727472562717003,
+      "lr": 8e-07,
+      "epoch_time_sec": 294.5798296928406,
+      "total_time_sec": 4413.801397562027
+    },
+    {
+      "epoch": 16,
+      "train_loss": 0.7317177904756506,
+      "val_loss": 0.2731759449761584,
+      "lr": 8e-07,
+      "epoch_time_sec": 293.9394783973694,
+      "total_time_sec": 4707.9086282253265
+    },
+    {
+      "epoch": 17,
+      "train_loss": 0.7235798296481017,
+      "val_loss": 0.27771597654901,
+      "lr": 8e-07,
+      "epoch_time_sec": 293.5916075706482,
+      "total_time_sec": 5001.500296354294
+    },
+    {
+      "epoch": 18,
+      "train_loss": 0.7162332946217824,
+      "val_loss": 0.2674034830485272,
+      "lr": 8e-07,
+      "epoch_time_sec": 294.51730132102966,
+      "total_time_sec": 5296.0176548957825
+    },
+    {
+      "epoch": 19,
+      "train_loss": 0.7094338645702869,
+      "val_loss": 0.25977912243121326,
+      "lr": 8e-07,
+      "epoch_time_sec": 293.9195854663849,
+      "total_time_sec": 5590.109871387482
+    },
+    {
+      "epoch": 20,
+      "train_loss": 0.7025827643990233,
+      "val_loss": 0.25716374216712695,
+      "lr": 8e-07,
+      "epoch_time_sec": 293.76977252960205,
+      "total_time_sec": 5884.04422044754
+    }
+  ],
+  "config": {
+    "control": {
+      "data_name": "SmartHome",
+      "model_name": "timemixer",
+      "subset": "hh105-2015-18LS",
+      "batch_size": 64,
+      "num_workers": 2,
+      "seed": 0
+    },
+    "dataset": {
+      "data_dir": "/root/Smart-Home-Assistant-pushu/Two-tower/data",
+      "train_csv": "data_2015_18LS_train.csv",
+      "val_csv": "data_2015_18LS_val.csv",
+      "test_csv": "data_2015_18LS_test.csv",
+      "batch_size": 64,
+      "num_workers": 2,
+      "pin_memory": true
+    },
+    "timemixer": {
+      "hidden_size": 64,
+      "target_size": 1,
+      "seq_len": 864,
+      "pred_len": 288,
+      "channel_independence": true,
+      "moving_avg": 25,
+      "dropout": 0.15,
+      "decomp_method": "moving_avg",
+      "down_sampling_window": 2,
+      "down_sampling_layers": 3
+    },
+    "loss": {
+      "binary_weight": 0.0,
+      "count_weight": 0.0,
+      "tte_weight": 0.0,
+      "reg_weight": 1.0,
+      "use_uncertainty": false
+    },
+    "optimizer": {
+      "name": "Adam",
+      "lr": 8e-06,
+      "weight_decay": 0.01
+    },
+    "scheduler": {
+      "name": "StepLR",
+      "step_size": 10,
+      "gamma": 0.1
+    },
+    "train": {
+      "epochs": 20,
+      "log_interval": 10,
+      "val_interval": 100,
+      "grad_clip": 1.0,
+      "device": "cuda",
+      "tensorboard": false,
+      "early_stop": true,
+      "patience": 5
+    },
+    "checkpoint": {
+      "dir": "output/exp/timemixer",
+      "resume": false,
+      "save_best": true
+    },
+    "cache_dir": "data/cache/hh105_greenfield",
+    "use_cache": false,
+    "save_cache": false,
+    "max_samples": 0,
+    "init_seed": 0,
+    "num_experiments": 1
+  },
+  "model": "TimeMixer",
+  "best_val_loss": 0.25716374216712695,
+  "training_status": "completed"
+}

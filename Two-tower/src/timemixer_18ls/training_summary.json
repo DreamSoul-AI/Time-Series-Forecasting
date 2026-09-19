@@ -1,0 +1,12 @@
+{
+  "model": "TimeMixer",
+  "status": "completed",
+  "total_epochs": 20,
+  "best_val_loss": 0.25716374216712695,
+  "best_epoch": 20,
+  "final_train_loss": 0.7025827643990233,
+  "final_val_loss": 0.25716374216712695,
+  "total_time_sec": 5884.04422044754,
+  "parameters": 4960674,
+  "output_dir": "/root/Smart-Home-Assistant-pushu/Two-tower/src/timemixer_18ls"
+}

@@ -1,0 +1,2 @@
+name,source_exp,source_run,seed,best_val_rmse,test_rmse,test_mae,status,reason,date
+d3_scale0_query_temporal_weights_seed2,exp_decoder_bridge_d0_d3_20260430_1531,D3_scale0_query_temporal_weights_seed2,2,0.34737799707198697,3.2102343951456405,1.7041320381126077,completed,best current query-conditioned TimeMixer decoder; query adjusts residual temporal weights,2026-04-30

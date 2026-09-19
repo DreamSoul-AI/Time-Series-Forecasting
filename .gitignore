@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.Python
+venv/
+env/
+.venv/
+*.egg-info/
+
+# OS / editor
+.DS_Store
+.cursor/
+.idea/
+
+# Large local data (not for GitHub)
+data/
+**/data/
+data_2015.csv
+
+# Training artifacts and weights
+output/
+**/output/
+checkpoints/
+**/checkpoints/
+*.pt
+*.ckpt
+*.pth
+hf_cache/
+**/hf_cache/
+
+# Logs / caches
+*.log
+ss/
+
+# Local experiment dumps / snapshot trees (mostly weights and caches)
+aux-rcv/
+Two-tower-semantic-pilot-20260730/
+
+# Nested leftover clone (empty)
+Two-tower/Two-tower/

@@ -1,0 +1,73 @@
+cache_dir: data/cache/hh105_greenfield
+checkpoint:
+  dir: output/exp/dual_tower_enhanced
+  resume: false
+  save_best: true
+control:
+  batch_size: 64
+  data_name: SmartHome
+  model_name: dual_tower_enhanced
+  num_workers: 2
+  seed: 0
+  subset: hh105-2015-18LS
+dataset:
+  batch_size: 64
+  data_dir: /root/Smart-Home-Assistant-pushu/Two-tower/data
+  num_workers: 2
+  pin_memory: true
+  test_csv: data_2015_18LS_test.csv
+  train_csv: data_2015_18LS_train.csv
+  val_csv: data_2015_18LS_val.csv
+init_seed: 0
+loss:
+  binary_weight: 0.0
+  count_weight: 0.0
+  reg_weight: 1.0
+  tte_weight: 0.0
+  use_uncertainty: false
+max_samples: 0
+model:
+  channel_independence: true
+  context_backbone: timemixer_full
+  context_layers: 3
+  context_max_len: 864
+  d_model: 128
+  down_sampling_layers: 3
+  down_sampling_window: 2
+  enable_seq_mixing: true
+  moving_avg: 25
+  num_sensors: 18
+  pred_len: 288
+  query_mlp_hidden: 128
+  query_mlp_layers: 3
+  rff_dim: 32
+  rff_scale: 0.01
+  seq_mixing_layers: 3
+num_experiments: 1
+optimizer:
+  lr: 8.0e-06
+  name: Adam
+  weight_decay: 0.01
+query_config:
+  context_max_len: 864
+  count_delta: 300
+  history_window_sec: 259200
+  min_queries: 1
+  query_max_len: 288
+  query_mode: random
+  query_span_sec: 86400
+save_cache: false
+scheduler:
+  gamma: 0.1
+  name: StepLR
+  step_size: 10
+train:
+  device: cuda
+  early_stop: true
+  epochs: 3
+  grad_clip: 1.0
+  log_interval: 500
+  patience: 5
+  tensorboard: false
+  val_interval: 100
+use_cache: false
