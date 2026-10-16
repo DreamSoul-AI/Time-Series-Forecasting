@@ -121,7 +121,8 @@ def create_criterion(cfg: dict):
         count_weight=loss_cfg.get('count_weight', 0.0),
         tte_weight=loss_cfg.get('tte_weight', 0.0),
         reg_weight=loss_cfg.get('reg_weight', 1.0),
-        use_uncertainty=loss_cfg.get('use_uncertainty', False)
+        use_uncertainty=loss_cfg.get('use_uncertainty', False),
+        regression_type=loss_cfg.get('regression_type', 'mae'),
     ))
 
 

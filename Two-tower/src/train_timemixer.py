@@ -20,6 +20,7 @@ import yaml
 import time
 import json
 import math
+import random
 from pathlib import Path
 from datetime import datetime
 import argparse
@@ -45,8 +46,8 @@ def parse_args():
                        default=str(TWO_TOWER_ROOT / 'config_timemixer.yml'),
                        help='配置文件路径')
     parser.add_argument('--output_dir', type=str,
-                       default=str(TWO_TOWER_ROOT / 'output' / 'exp' / 'timemixer'),
-                       help='输出目录')
+                       default=None,
+                       help='输出目录；默认使用配置中的 checkpoint.dir')
     return parser.parse_args()
 
 def setup_device(config):
@@ -67,6 +68,18 @@ def load_config(config_path):
         config = yaml.load(f, Loader=yaml.FullLoader)
     print(f"✅ 加载配置: {config_path}")
     return config
+
+
+def set_random_seed(seed: int) -> None:
+    """Seed ST initialization, shuffling, and worker seed derivation."""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    if hasattr(torch.backends, "cudnn"):
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
 
 
 def resolve_two_tower_path(path_value):
@@ -96,7 +109,7 @@ def _build_query_config(config: dict) -> QueryConfig:
         timestamp_key='ts',
         group_key=query_cfg.get('group_key', None),
         anchor_context_sensors=query_cfg.get('anchor_context_sensors', None),
-        seed=0,
+        seed=int(config.get('control', {}).get('seed', 0)),
     )
     return apply_task_config(config, query_config_obj)
 
@@ -119,6 +132,8 @@ def prepare_data(config, device):
         dataset_mode=dataset_mode,
         dataset_kwargs=single_device_task,
         normalize_values=bool(dataset_cfg.get('normalize_values', False)),
+        value_normalization=str(dataset_cfg.get('value_normalization', 'global')),
+        pad_context_to_max=bool(dataset_cfg.get('pad_context_to_max', dataset_mode == 'event_query')),
     )
     
     # 单 device 任务不需要 QueryConfig
@@ -133,7 +148,10 @@ def prepare_data(config, device):
     print(f"   验证集: {len(dm.val_dataset)} 样本")
     print(f"   测试集: {len(dm.test_dataset)} 样本")
     if dm.cfg.normalize_values:
-        print(f"   数值标准化: enabled (mean={dm.value_mean:.6f}, std={dm.value_std:.6f})")
+        print(
+            f"   数值标准化: enabled "
+            f"({dm.cfg.value_normalization}, mean={dm.value_mean:.6f}, std={dm.value_std:.6f})"
+        )
     
     # 获取数据形状 (从配置推断)
     tm_cfg = config.get('timemixer', {})
@@ -160,6 +178,11 @@ def create_model(config, data_shape, device):
     global_config.cfg['loss_type'] = str(tm_cfg.get('loss_type', 'mse')).lower()
     
     model = timemixer({'timemixer': tm_cfg})
+    dropout_p = tm_cfg.get('dropout')
+    if dropout_p is not None:
+        for module in model.modules():
+            if isinstance(module, nn.Dropout):
+                module.p = float(dropout_p)
     model.shared_time_encoder = TimeFeatureEncoder(
         TimeFeatureConfig(
             d_model=tm_cfg.get('hidden_size', 64),
@@ -183,14 +206,109 @@ def create_model(config, data_shape, device):
     return model
 
 
+def _pad_or_truncate_tensor(
+    tensor,
+    length: int,
+    *,
+    dim: int = 1,
+    value=0,
+    padding_side: str = "right",
+):
+    padding_side = str(padding_side).strip().lower()
+    if padding_side not in {"left", "right"}:
+        raise ValueError("padding_side must be 'left' or 'right'")
+    current = tensor.size(dim)
+    if current == length:
+        return tensor
+    if current > length:
+        start = current - length
+        return tensor.narrow(dim, start, length)
+
+    pad_len = length - current
+    pad_shape = list(tensor.shape)
+    pad_shape[dim] = pad_len
+    pad = torch.full(
+        pad_shape,
+        value,
+        dtype=tensor.dtype,
+        device=tensor.device,
+    )
+    if padding_side == "left":
+        return torch.cat([pad, tensor], dim=dim)
+    return torch.cat([tensor, pad], dim=dim)
+
+
+def _target_mask_from_batch(batch, pred_len: int, device):
+    mask = batch.get('mask_reg')
+    if mask is None:
+        target = batch.get('target_reg')
+        batch_size = target.size(0) if isinstance(target, torch.Tensor) else 1
+        return torch.ones((batch_size, pred_len), dtype=torch.bool, device=device)
+
+    mask = mask.to(device=device, dtype=torch.bool)
+    if mask.dim() == 1:
+        mask = mask.unsqueeze(0)
+    return _pad_or_truncate_tensor(mask, pred_len, dim=1, value=False)
+
+
+def _masked_regression_loss(prediction, target, mask, loss_type: str):
+    if mask is None:
+        mask = torch.ones(prediction.shape[:2], dtype=torch.bool, device=prediction.device)
+    valid = mask.unsqueeze(-1).expand_as(prediction)
+    if not valid.any():
+        return None, 0
+
+    pred_valid = prediction.masked_select(valid)
+    target_valid = target.masked_select(valid)
+    loss_type = str(loss_type or 'mse').lower()
+    if loss_type == 'mae':
+        loss = torch.nn.functional.l1_loss(pred_valid, target_valid)
+    elif loss_type == 'mse':
+        loss = torch.nn.functional.mse_loss(pred_valid, target_valid)
+    else:
+        raise ValueError(f"Unsupported TimeMixer loss_type: {loss_type}")
+    return loss, int(pred_valid.numel())
+
+
+def _masked_squared_error(prediction, target, mask):
+    valid = mask.unsqueeze(-1).expand_as(prediction)
+    if not valid.any():
+        return 0.0, 0
+    diff = prediction.masked_select(valid) - target.masked_select(valid)
+    return diff.pow(2).sum().item(), int(diff.numel())
+
+
 def _build_model_io(model, batch, device):
     """构建 TimeMixer 输入，并在可用时附加真实未来目标。"""
     context_value = batch['context_value'].float().to(device)  # [B, T, 1]
-    context_time = batch['context_time'].float().to(device)    # [B, T]
+    # Preserve timestamp precision until TimeFeatureEncoder has constructed
+    # relative/calendar features; the encoder returns float32 embeddings.
+    context_time = batch['context_time'].to(device=device, dtype=torch.float64)  # [B, T]
     context_sensor = batch['context_sensor'].to(device)        # [B, T]
     context_mask = batch.get('context_mask')
     if context_mask is not None:
         context_mask = context_mask.to(device)
+    else:
+        context_mask = torch.zeros(
+            context_sensor.shape,
+            dtype=torch.bool,
+            device=device,
+        )
+
+    seq_len = int(model.seq_len)
+    context_value = _pad_or_truncate_tensor(
+        context_value, seq_len, dim=1, value=0.0, padding_side="left"
+    )
+    context_time = _pad_or_truncate_tensor(
+        context_time, seq_len, dim=1, value=0.0, padding_side="left"
+    )
+    context_sensor = _pad_or_truncate_tensor(
+        context_sensor, seq_len, dim=1, value=0, padding_side="left"
+    )
+    context_mask = _pad_or_truncate_tensor(
+        context_mask.bool(), seq_len, dim=1, value=True, padding_side="left"
+    )
+
     anchor_time = batch.get('anchor_time')
     if anchor_time is not None:
         anchor_time = anchor_time.to(device)
@@ -242,7 +360,16 @@ def train_epoch(model, dataloader, optimizer, device, grad_clip=1.0):
         
         try:
             output = model(input_data)
-            loss = output['loss']
+            target_mask = _target_mask_from_batch(batch, model.pred_len, device)
+            loss, valid_values = _masked_regression_loss(
+                output['predicted_steps'],
+                output['target'],
+                target_mask,
+                output.get('loss_type', 'mse'),
+            )
+            if loss is None or valid_values == 0:
+                print(f"⚠️ 批次 {batch_idx} 没有有效 query target，跳过")
+                continue
             
             if torch.isnan(loss) or torch.isinf(loss):
                 print(f"⚠️ 检测到 NaN/Inf 损失，跳过此批次 {batch_idx}")
@@ -258,9 +385,13 @@ def train_epoch(model, dataloader, optimizer, device, grad_clip=1.0):
             
             total_loss += loss.item()
             num_batches += 1
-            diff = output['predicted_steps'] - output['target']
-            total_squared_error += diff.pow(2).sum().item()
-            total_valid_values += diff.numel()
+            squared_error, valid_count = _masked_squared_error(
+                output['predicted_steps'],
+                output['target'],
+                target_mask,
+            )
+            total_squared_error += squared_error
+            total_valid_values += valid_count
             
             # 打印进度
             if (batch_idx + 1) % 100 == 0:
@@ -291,12 +422,24 @@ def validate(model, dataloader, device):
             
             try:
                 output = model(input_data)
-                loss = output['loss']
+                target_mask = _target_mask_from_batch(batch, model.pred_len, device)
+                loss, valid_values = _masked_regression_loss(
+                    output['predicted_steps'],
+                    output['target'],
+                    target_mask,
+                    output.get('loss_type', 'mse'),
+                )
+                if loss is None or valid_values == 0:
+                    continue
                 total_loss += loss.item()
                 num_batches += 1
-                diff = output['predicted_steps'] - output['target']
-                total_squared_error += diff.pow(2).sum().item()
-                total_valid_values += diff.numel()
+                squared_error, valid_count = _masked_squared_error(
+                    output['predicted_steps'],
+                    output['target'],
+                    target_mask,
+                )
+                total_squared_error += squared_error
+                total_valid_values += valid_count
             except RuntimeError as e:
                 print(f"⚠️ 验证批次失败: {e}")
                 continue
@@ -310,10 +453,13 @@ def validate(model, dataloader, device):
 
 
 def collect_split_predictions(model, dataloader, device):
-    """收集数据集上的预测值与真实标签。"""
+    """收集数据集上的预测值、真实标签与 query 元数据（只保留有效 target）。"""
     model.eval()
     predictions = []
     labels = []
+    query_times = []
+    device_ids = []
+    horizons = []
 
     with torch.no_grad():
         for batch in dataloader:
@@ -325,16 +471,56 @@ def collect_split_predictions(model, dataloader, device):
                 print(f"⚠️ 验证对比图批次失败: {e}")
                 continue
 
-            prediction = output['predicted_steps'].reshape(-1)
-            target = output['target'].reshape(-1)
-            if prediction.numel() > 0:
-                predictions.append(prediction.detach().cpu())
-                labels.append(target.detach().cpu())
+            target_mask = _target_mask_from_batch(batch, model.pred_len, device)
+            valid = target_mask.unsqueeze(-1).expand_as(output['predicted_steps'])
+            if not valid.any():
+                continue
+
+            prediction = output['predicted_steps'].masked_select(valid)
+            target = output['target'].masked_select(valid)
+            predictions.append(prediction.detach().cpu())
+            labels.append(target.detach().cpu())
+
+            query_sensor = batch.get('query_sensor')
+            if query_sensor is not None:
+                query_sensor = query_sensor.to(device=device, dtype=torch.long)
+                if query_sensor.dim() == 1:
+                    query_sensor = query_sensor.unsqueeze(0)
+                query_sensor = _pad_or_truncate_tensor(query_sensor, model.pred_len, dim=1, value=0)
+                device_ids.append(query_sensor[target_mask].detach().cpu())
+
+            query_time = batch.get('query_time')
+            if query_time is not None:
+                query_time = query_time.to(device=device, dtype=torch.float64)
+                if query_time.dim() == 1:
+                    query_time = query_time.unsqueeze(0)
+                query_time = _pad_or_truncate_tensor(query_time, model.pred_len, dim=1, value=0.0)
+                selected_query_time = query_time[target_mask]
+                query_times.append(selected_query_time.detach().cpu())
+
+                anchor_time = batch.get('anchor_time')
+                if anchor_time is not None:
+                    anchor_time = anchor_time.to(device=device, dtype=torch.float64).view(-1, 1)
+                    horizon = (query_time - anchor_time)[target_mask]
+                    horizons.append(horizon.detach().cpu())
 
     if not predictions:
-        return [], []
+        return {
+            "predictions": [],
+            "labels": [],
+            "query_times": None,
+            "device_ids": None,
+            "horizons": None,
+        }
 
-    return torch.cat(predictions).tolist(), torch.cat(labels).tolist()
+    result = {
+        "predictions": torch.cat(predictions).tolist(),
+        "labels": torch.cat(labels).tolist(),
+        "query_times": torch.cat(query_times).tolist() if query_times else None,
+        "device_ids": torch.cat(device_ids).tolist() if device_ids else None,
+        "horizons": torch.cat(horizons).tolist() if horizons else None,
+    }
+    return result
 
 
 def save_best_model_split_artifacts(
@@ -353,12 +539,16 @@ def save_best_model_split_artifacts(
 
     checkpoint = torch.load(checkpoint_path, map_location=device)
     model.load_state_dict(checkpoint['model_state_dict'])
-    predictions, labels = collect_split_predictions(model, dataloader, device)
+    collected = collect_split_predictions(model, dataloader, device)
+    predictions = collected["predictions"]
+    labels = collected["labels"]
+    device_ids = collected["device_ids"]
     if not predictions:
         return None
 
-    predictions = data_module.inverse_transform_values(predictions).tolist()
-    labels = data_module.inverse_transform_values(labels).tolist()
+    predictions = data_module.inverse_transform_values(predictions, device_ids=device_ids).tolist()
+    labels = data_module.inverse_transform_values(labels, device_ids=device_ids).tolist()
+    device_names = {idx: name for name, idx in (data_module.sensor_vocab or {}).items()}
 
     return save_prediction_artifacts(
         predictions=predictions,
@@ -366,6 +556,10 @@ def save_best_model_split_artifacts(
         output_dir=output_dir,
         prefix=prefix,
         title=title,
+        query_times=collected["query_times"],
+        device_ids=device_ids,
+        horizons=collected["horizons"],
+        device_names=device_names,
     )
 
 def save_training_history(history, output_dir):
@@ -431,14 +625,22 @@ def plot_loss_curves(history, output_dir):
 
 def main():
     args = parse_args()
-    
-    # 创建输出目录
-    output_dir = Path(resolve_two_tower_path(args.output_dir))
-    output_dir.mkdir(parents=True, exist_ok=True)
-    print(f"📁 输出目录: {output_dir}")
-    
+
     # 加载配置
     config = load_config(resolve_two_tower_path(args.config))
+    seed = int(config.get('control', {}).get('seed', 0))
+    set_random_seed(seed)
+    print(f"随机种子: {seed}")
+
+    # 创建输出目录。默认跟 train.py 一样使用 checkpoint.dir。
+    output_dir_value = args.output_dir
+    if output_dir_value is None:
+        output_dir_value = config.get('checkpoint', {}).get('dir')
+    if output_dir_value is None:
+        output_dir_value = str(TWO_TOWER_ROOT / 'output' / 'exp' / 'timemixer')
+    output_dir = Path(resolve_two_tower_path(output_dir_value))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    print(f"📁 输出目录: {output_dir}")
     
     # 设置设备
     device = setup_device(config)
@@ -483,6 +685,7 @@ def main():
         'model': 'TimeMixer',
         'loss_type': str(config.get('timemixer', {}).get('loss_type', 'mse')).lower(),
         'normalize_values': dm.cfg.normalize_values,
+        'value_normalization': dm.cfg.value_normalization,
         'value_mean': dm.value_mean,
         'value_std': dm.value_std,
         'best_val_loss': float('inf'),
@@ -608,6 +811,7 @@ def main():
             'config': config,
             'loss_type': history['loss_type'],
             'normalize_values': dm.cfg.normalize_values,
+            'value_normalization': dm.cfg.value_normalization,
             'value_mean': dm.value_mean,
             'value_std': dm.value_std,
             'best_val_loss': best_val_loss,
@@ -622,6 +826,7 @@ def main():
     # 生成摘要
     summary = {
         'model': 'TimeMixer',
+        'seed': seed,
         'status': history['training_status'],
         'total_epochs': len(history['epochs']),
         'loss_type': history['loss_type'],
@@ -631,8 +836,10 @@ def main():
         'validation_metric': 'RMSE',
         'normalization': {
             'enabled': dm.cfg.normalize_values,
+            'type': dm.cfg.value_normalization,
             'value_mean': dm.value_mean,
             'value_std': dm.value_std,
+            'per_device_count': len(dm.value_stats_by_sensor),
         },
         'final_train_loss': history['epochs'][-1]['train_loss'],
         'final_train_rmse': history['epochs'][-1]['train_rmse'],

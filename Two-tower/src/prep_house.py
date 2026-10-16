@@ -10,7 +10,7 @@ hh105 现有训练 CSV（data_2015_17LS_*.csv）的生成链路为：
 本脚本对新 house 复刻同一流程。支持两类 raw：
   - downloader: 单 tab 分隔，列为 ts,d_name,d_value,family,message
   - old_zip: 旧版 CASAS zip，列为 ts,d_name,Ignore,Ignore,d_value,message
-两类 raw 都可能带微秒；默认统一 floor 到秒。
+两类 raw 都可能带微秒；默认保留原始 timestamp 精度。
 
 用法：
   python src/prep_house.py --house hh104 \
@@ -29,7 +29,23 @@ import zipfile
 import pandas as pd
 
 TWO_TOWER_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROJECT_ROOT = os.path.dirname(TWO_TOWER_ROOT)
+TIMESTAMP_CSV_FORMAT = '%Y-%m-%d %H:%M:%S.%f'
+
+
+def _resolve_project_root() -> str:
+    """serverC 副本不在主仓库目录下时，按候选路径找到含 src/dataset/preprocess.py 的项目根。"""
+    candidates = [
+        os.environ.get('SMART_HOME_PROJECT_ROOT', ''),
+        os.path.dirname(TWO_TOWER_ROOT),
+        '/root/Smart-Home-Assistant-pushu',
+    ]
+    for root in candidates:
+        if root and os.path.exists(os.path.join(root, 'src', 'dataset', 'preprocess.py')):
+            return root
+    raise FileNotFoundError('找不到 src/dataset/preprocess.py，请设置 SMART_HOME_PROJECT_ROOT')
+
+
+PROJECT_ROOT = _resolve_project_root()
 
 # 直接按文件加载 preprocess.py，绕开 src/dataset/__init__.py 的额外依赖（datasets 库）
 _spec = importlib.util.spec_from_file_location(
@@ -161,14 +177,18 @@ def step1_raw_to_preprocessed(
     raw_member: str | None = None,
     start_date: str | None = None,
     end_date: str | None = None,
-    timestamp_rounding: str = 'floor',
+    timestamp_rounding: str = 'none',
 ) -> pd.DataFrame:
     """读 raw，复用 hh105 同款清洗，输出 5 列 preprocessed。"""
     print(f"[Step1] 读取 raw: {raw_path}")
     df = read_raw_table(raw_path, raw_format, raw_member)
     print(f"[Step1] 原始行数: {len(df):,}")
+    df['_raw_order'] = range(len(df))
 
-    df['ts'] = pd.to_datetime(df['ts'], errors='coerce')
+    try:
+        df['ts'] = pd.to_datetime(df['ts'], errors='coerce', format='mixed')
+    except TypeError:
+        df['ts'] = pd.to_datetime(df['ts'], errors='coerce')
     bad_ts = int(df['ts'].isna().sum())
     if bad_ts:
         print(f"[Step1] 丢弃无法解析 ts 的行: {bad_ts:,}")
@@ -194,7 +214,12 @@ def step1_raw_to_preprocessed(
     meta = {name: map_device_meta(name) for name in df['d_name'].unique()}
     df['d_type'] = df['d_name'].map(lambda n: meta[n][0])
     df['d_func'] = df['d_name'].map(lambda n: meta[n][1])
-    df = df[['ts', 'd_name', 'd_type', 'd_func', 'd_value']].sort_values('ts').reset_index(drop=True)
+    df = (
+        df[['ts', 'd_name', 'd_type', 'd_func', 'd_value', '_raw_order']]
+        .sort_values(['ts', '_raw_order'], kind='mergesort')
+        .drop(columns=['_raw_order'])
+        .reset_index(drop=True)
+    )
 
     # 输出目录结构对齐 hh105：all/ year/ year/device/ env.csv
     all_dir = os.path.join(out_dir, 'all')
@@ -203,14 +228,18 @@ def step1_raw_to_preprocessed(
     for d in (all_dir, year_dir, device_dir):
         os.makedirs(d, exist_ok=True)
 
-    df.to_csv(os.path.join(all_dir, 'data.csv'), index=False)
+    df.to_csv(os.path.join(all_dir, 'data.csv'), index=False, date_format=TIMESTAMP_CSV_FORMAT)
 
     for year, year_df in df.groupby(df['ts'].dt.year):
         year_path = os.path.join(year_dir, f'data_{year}.csv')
-        year_df.to_csv(year_path, index=False)
+        year_df.to_csv(year_path, index=False, date_format=TIMESTAMP_CSV_FORMAT)
         print(f"[Step1] 写 {year_path} ({len(year_df):,} 行)")
         for name, dev_df in year_df.groupby('d_name'):
-            dev_df.to_csv(os.path.join(device_dir, f'data_{year}_{name}.csv'), index=False)
+            dev_df.to_csv(
+                os.path.join(device_dir, f'data_{year}_{name}.csv'),
+                index=False,
+                date_format=TIMESTAMP_CSV_FORMAT,
+            )
 
     # env.csv（level/d_type/d_func/d_name，与 hh105 格式一致；房间信息未知则不写 room 行）
     env_rows = [
@@ -241,7 +270,7 @@ def step2_select_devices(
     print(f"[Step2] 阈值 >{min_events}: 保留 {len(keep)} 个, 剔除 {dropped}")
 
     out = dev_df[dev_df['d_name'].isin(keep)][['ts', 'd_name', 'd_value']]
-    out = out.sort_values('ts').reset_index(drop=True)
+    out = out.sort_values('ts', kind='mergesort').reset_index(drop=True)
     if out.empty:
         raise ValueError("设备筛选后为空，请检查 --device-prefix 或 --min-events")
     print(f"[Step2] 三列事件流: {len(out):,} 行, 值域 [{out['d_value'].min()}, {out['d_value'].max()}]")
@@ -257,7 +286,7 @@ def step3_4_split_and_write(df: pd.DataFrame, out_dir: str, out_prefix: str):
     print(f"\n[Step3/4] 80/10/10 切分 (n={n:,}):")
     for split, part in splits.items():
         path = os.path.join(out_dir, f'{out_prefix}_{split}.csv')
-        part.to_csv(path, index=False)
+        part.to_csv(path, index=False, date_format=TIMESTAMP_CSV_FORMAT)
         if part.empty:
             span = 'EMPTY'
         else:
@@ -292,8 +321,8 @@ def main():
     parser.add_argument('--raw-member', default=None, help='zip 内 rawdata 成员路径；默认自动查找')
     parser.add_argument('--start-date', default=None, help='可选，保留 >= 该时间的事件，如 2012-07-20')
     parser.add_argument('--end-date', default=None, help='可选，保留 <= 该时间的事件；日期会包含整天')
-    parser.add_argument('--timestamp-rounding', choices=['floor', 'round', 'none'], default='floor',
-                        help='秒级对齐方式，默认 floor')
+    parser.add_argument('--timestamp-rounding', choices=['floor', 'round', 'none'], default='none',
+                        help='timestamp 对齐方式，默认 none（保留毫秒/微秒）')
     parser.add_argument('--min-events', type=int, default=5000, help='设备事件量阈值（严格大于）')
     parser.add_argument('--device-prefix', action='append', default=None,
                         help='保留的设备名前缀；可重复。默认只保留 LS；LS+T 用 --device-prefix LS --device-prefix T')
@@ -320,9 +349,13 @@ def main():
 
     # symlink 到 data/SmartHome/preprocessed/{house}，与 hh105 并列
     link = os.path.join(PROJECT_ROOT, 'data', 'SmartHome', 'preprocessed', args.house)
-    if not os.path.exists(link):
-        os.symlink(prep_dir, link)
-        print(f"[link] {link} -> {prep_dir}")
+    if not os.path.lexists(link):
+        try:
+            os.makedirs(os.path.dirname(link), exist_ok=True)
+            os.symlink(prep_dir, link)
+            print(f"[link] {link} -> {prep_dir}")
+        except OSError as exc:  # 软链只是方便查看，失败不影响产物
+            print(f"[link] 跳过 symlink（{exc}）")
 
     device_prefixes = args.device_prefix or ['LS']
     device_label = args.device_label or ''.join(device_prefixes)

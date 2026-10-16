@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field, replace
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 import numpy as np
 import pandas as pd
@@ -54,6 +54,14 @@ def build_event_query_collate_fn(base_collate_fn, context_max_len: int, query_ma
         for key in ("mask_binary", "mask_count", "mask_tte", "mask_reg", "loss_mask"):
             if key in output:
                 output[key] = F.pad(output[key], (0, pad_len), value=False)
+        if "target_change" in output:
+            output["target_change"] = F.pad(output["target_change"], (0, 0, 0, pad_len), value=0.0)
+            output["mask_change"] = F.pad(output["mask_change"], (0, pad_len), value=False)
+        # context 归一化的逐 query 统计：padding 位补 (0, 1, False)。
+        if "query_norm_mean" in output:
+            output["query_norm_mean"] = F.pad(output["query_norm_mean"], (0, pad_len), value=0.0)
+            output["query_norm_std"] = F.pad(output["query_norm_std"], (0, pad_len), value=1.0)
+            output["query_norm_fallback"] = F.pad(output["query_norm_fallback"], (0, pad_len), value=False)
         return output
 
     return collate
@@ -67,19 +75,29 @@ class CasasDataConfig:
     train_csv: str | List[str] = "data.csv"
     val_csv: str | List[str] = "data.csv"
     test_csv: str | List[str] = "data.csv"
-    # 多 house joint training: 每个 house 单独构造 CasasDataset，再 concat 训练。
-    # 这样不会把不同 house 的 context/query 混进同一个 sample。
-    joint_house_mode: str = "none"  # none | concat
-    house_csvs: Optional[List[Dict[str, Any]]] = None
     num_workers: int = 0
     pin_memory: bool = True
     drop_last: bool = False
     dataset_mode: str = "event_query"
     dataset_kwargs: Dict = field(default_factory=dict)
     normalize_values: bool = False
-    value_normalization: str = "global"  # global | per_device
+    # global：源 train 全局 (mean,std)；per_device：源 train 逐设备；
+    # context（2026-09-24 严格协议）：每个样本内逐设备用 6h 窗口自身读数归一化，
+    #   窗口里没有该设备时退回 global；反归一化用 batch 里的 query_norm_mean/std。
+    value_normalization: str = "global"  # global | per_device | context
+    context_norm_min_events: int = 2
+    context_norm_std_floor_ratio: float = 1.0
     # event_query 模式下将 context pad 到固定的 query_cfg.context_max_len
     pad_context_to_max: bool = False
+    # 可选：词表与逐设备归一化统计改从该 CSV 推导（例如含全部房屋的合并 train），
+    # 训练样本仍只来自 train_csv。用于 held-out 房屋零样本：其设备不在 train_csv 里。
+    vocab_stats_csv: Optional[str | List[str]] = None
+    # Explicit train-period calibration references, separate from the metadata vocab.
+    # Only per_device mode supports this. References never become training examples.
+    normalization_stats_csv: Optional[str | List[str]] = None
+    # strict_source_stats 模式下的独立设备元数据词表（不从任何 split 的读数推导）。
+    sensor_vocab_names: Optional[List[str]] = None
+    strict_source_stats: bool = False
 
 
 class CasasDataModule:
@@ -180,79 +198,6 @@ class CasasDataModule:
         else:
             raise TypeError(f"不支持的配置类型: {type(csv_config)}")
 
-    @staticmethod
-    def _with_house_prefix(sensor_names: pd.Series, house: str) -> pd.Series:
-        prefix = f"{house}:"
-        names = sensor_names.astype(str)
-        return names.where(names.str.startswith(prefix), prefix + names)
-
-    def _load_house_split(self, split: str) -> list[tuple[str, pd.DataFrame]]:
-        """Load configured per-house CSVs and add house-prefixed sensor names."""
-        specs = self.cfg.house_csvs or []
-        if not specs:
-            raise ValueError("joint_house_mode=concat requires dataset.house_csvs")
-
-        parts: list[tuple[str, pd.DataFrame]] = []
-        sensor_key = self._resolve_sensor_key()
-        for spec in specs:
-            house = str(spec["house"])
-            prefix = str(spec["prefix"])
-            filename = str(spec.get(f"{split}_csv", f"{prefix}_{split}.csv"))
-            df = self._load_single_csv(filename)
-            df = df.copy()
-            df["house"] = house
-            df[sensor_key] = self._with_house_prefix(df[sensor_key], house)
-            parts.append((house, df))
-        return parts
-
-    def _query_config_for_house(self, df: pd.DataFrame) -> QueryConfig:
-        """Narrow query/context sensors to those present in one house dataframe."""
-        if self.query_cfg is None:
-            raise RuntimeError("event_query 模式要求提供 QueryConfig。")
-
-        sensor_key = self.query_cfg.sensor_key
-        present = set(df[sensor_key].astype(str).unique())
-
-        def narrow(names):
-            if names:
-                return [str(name) for name in names if str(name) in present]
-            return sorted(present)
-
-        anchor_names = (
-            narrow(self.query_cfg.anchor_context_sensors)
-            if self.query_cfg.anchor_context_sensors is not None
-            else None
-        )
-        return replace(
-            self.query_cfg,
-            context_sensors=narrow(self.query_cfg.context_sensors),
-            query_sensors=narrow(self.query_cfg.query_sensors),
-            anchor_context_sensors=anchor_names,
-            # Each sub-dataset contains exactly one house, so group filtering is unnecessary.
-            group_key=None,
-        )
-
-    def _build_joint_house_dataset(self, parts: list[tuple[str, pd.DataFrame]], split: str):
-        sub_datasets = []
-        for _, df in parts:
-            sub_datasets.append(
-                CasasDataset(
-                    df,
-                    self._query_config_for_house(df),
-                    split=split,
-                    sensor_vocab=self.sensor_vocab,
-                    value_mean=self.value_mean,
-                    value_std=self.value_std,
-                    value_stats_by_sensor=self.value_stats_by_sensor,
-                )
-            )
-        if len(sub_datasets) == 1:
-            return sub_datasets[0]
-        concat = ConcatDataset(sub_datasets)
-        concat.sensor_vocab = self.sensor_vocab or sub_datasets[0].sensor_vocab
-        concat.house_datasets = sub_datasets
-        return concat
-
     def _resolve_target_sensors(self) -> List[str]:
         """Return the list of target sensors. Multi-target if `target_sensors` is set."""
         kw = self.cfg.dataset_kwargs
@@ -333,13 +278,138 @@ class CasasDataModule:
             raise RuntimeError("event_query 模式要求提供 QueryConfig。")
         return CasasDataset(
             df,
-            self.query_cfg,
+            self._query_cfg_for_split(split),
             split=split,
             sensor_vocab=self.sensor_vocab,
             value_mean=self.value_mean,
             value_std=self.value_std,
             value_stats_by_sensor=self.value_stats_by_sensor,
+            context_normalization=self.uses_context_normalization,
+            context_norm_min_events=int(self.cfg.context_norm_min_events),
+            context_norm_std_floor_ratio=float(self.cfg.context_norm_std_floor_ratio),
         )
+
+    @property
+    def uses_context_normalization(self) -> bool:
+        return (
+            bool(self.cfg.normalize_values)
+            and str(self.cfg.value_normalization).lower() == "context"
+            and self.cfg.dataset_mode == "event_query"
+        )
+
+    def _query_cfg_for_split(self, split: str) -> QueryConfig:
+        """按 split 覆盖 query_sensors；未配置时原样返回，不影响历史实验。"""
+        cfg = self.query_cfg
+        by_split = getattr(cfg, "query_sensors_by_split", None) or {}
+        if not by_split:
+            return cfg
+        aliases = {"eval": "val", "validation": "val"}
+        key = aliases.get(split, split)
+        if key not in by_split:
+            return cfg
+        sensors = by_split[key]
+        return replace(cfg, query_sensors=None if sensors is None else list(sensors))
+
+    def _validate_strict_source_config(
+        self,
+        train_df: pd.DataFrame,
+        val_df: pd.DataFrame,
+        test_df: pd.DataFrame,
+    ) -> List[str]:
+        """Validate strict source-only statistics and the independent metadata vocab."""
+        if self.cfg.vocab_stats_csv is not None:
+            raise ValueError(
+                "strict_source_stats=True forbids vocab_stats_csv; "
+                "statistics must come from train_csv only."
+            )
+        if self.cfg.normalization_stats_csv is not None:
+            raise ValueError(
+                "strict_source_stats=True forbids normalization_stats_csv; "
+                "target-history calibration must use a separately named protocol."
+            )
+        if str(self.cfg.value_normalization).lower() not in {"global", "context"}:
+            raise ValueError(
+                "strict_source_stats=True requires value_normalization='global' or 'context'."
+            )
+
+        return self._validate_metadata_vocab(train_df, val_df, test_df)
+
+    def _validate_metadata_vocab(self, train_df, val_df, test_df) -> List[str]:
+        """Validate device identities without deriving the vocabulary from readings."""
+        raw_names = self.cfg.sensor_vocab_names
+        if not isinstance(raw_names, (list, tuple)) or not raw_names:
+            raise ValueError(
+                "Explicit metadata vocabulary requires a non-empty sensor_vocab_names list."
+            )
+        names = []
+        for name in raw_names:
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("sensor_vocab_names cannot contain empty device names.")
+            names.append(name)
+        duplicates = sorted({name for name in names if names.count(name) > 1})
+        if duplicates:
+            raise ValueError(f"sensor_vocab_names contains duplicate names: {duplicates}")
+
+        sensor_key = self._resolve_sensor_key()
+        metadata_names = set(names)
+        missing_by_split = {}
+        for split, frame in (
+            ("train", train_df),
+            ("val", val_df),
+            ("test", test_df),
+        ):
+            if sensor_key not in frame.columns:
+                raise KeyError(f"CSV 缺少必要列: {sensor_key}")
+            missing = sorted(set(frame[sensor_key].astype(str)) - metadata_names)
+            if missing:
+                missing_by_split[split] = missing
+        if missing_by_split:
+            raise ValueError(
+                "Every train/val/test device must be present in sensor_vocab_names; "
+                f"missing mappings: {missing_by_split}"
+            )
+        return names
+
+    def _csv_paths(self, filenames) -> List[str]:
+        names = [filenames] if isinstance(filenames, str) else filenames
+        if not isinstance(names, list) or not names or any(
+            not isinstance(name, str) or not name.strip() for name in names
+        ):
+            raise ValueError("CSV references must be a non-empty filename or list of filenames")
+        return [os.path.realpath(os.path.join(self.cfg.data_dir, name)) for name in names]
+
+    def _validate_explicit_normalization_config(self):
+        if self.cfg.strict_source_stats:
+            raise ValueError("strict_source_stats=True forbids normalization_stats_csv")
+        if self.cfg.vocab_stats_csv is not None:
+            raise ValueError("normalization_stats_csv cannot be combined with vocab_stats_csv")
+        if not self.cfg.normalize_values or self.cfg.value_normalization.lower() != "per_device":
+            raise ValueError("normalization_stats_csv requires normalize_values=True and per_device mode")
+        if self.cfg.dataset_mode != "event_query":
+            raise ValueError("Explicit train-period calibration currently requires event_query mode")
+        references = self._csv_paths(self.cfg.normalization_stats_csv)
+        if len(references) != len(set(references)):
+            raise ValueError("normalization_stats_csv contains duplicate reference files")
+        evaluation = set(self._csv_paths(self.cfg.val_csv) + self._csv_paths(self.cfg.test_csv))
+        if set(references) & evaluation:
+            raise ValueError("normalization_stats_csv must not reference val/test files")
+        if not set(self._csv_paths(self.cfg.train_csv)).issubset(references):
+            raise ValueError("normalization_stats_csv must include all source train_csv files")
+
+    def _validate_explicit_stats(self, stats_df, train_df, val_df, test_df):
+        """Never silently fall back to pooled statistics for a real device in this protocol."""
+        key = self._resolve_sensor_key()
+        values = pd.to_numeric(stats_df[self._resolve_value_key()], errors="coerce")
+        if not np.isfinite(values.to_numpy(dtype=np.float64)).all():
+            raise ValueError("normalization_stats_csv contains missing or non-finite readings")
+        available = set(stats_df[key].astype(str))
+        missing = {
+            split: sorted(set(frame[key].astype(str)) - available)
+            for split, frame in (("train", train_df), ("val", val_df), ("test", test_df))
+        }
+        missing = {split: names for split, names in missing.items() if names}
+        if missing:
+            raise ValueError(f"Missing per-device training statistics: {missing}")
 
     def _build_sensor_vocab(self, df: pd.DataFrame) -> Dict[str, int]:
         """Build a shared sensor vocab (matches SingleDeviceForecastDataset._prepare_events)."""
@@ -348,64 +418,95 @@ class CasasDataModule:
         unique_sensors = sorted(names.unique())
         return {name: idx for idx, name in enumerate(unique_sensors)}
 
+    def _build_sensor_vocab_from_names(self, names: List[str]) -> Dict[str, int]:
+        """Build the legacy 0-based vocab from explicit metadata names only."""
+        sensor_key = self._resolve_sensor_key()
+        return self._build_sensor_vocab(pd.DataFrame({sensor_key: list(names)}))
+
     def setup(self):
-        if str(self.cfg.joint_house_mode).lower() == "concat":
-            train_parts = self._load_house_split("train")
-            train_df = pd.concat([df for _, df in train_parts], ignore_index=True)
-            if self.cfg.normalize_values:
-                if str(self.cfg.value_normalization).lower() == "per_device":
-                    self.value_stats_by_sensor = self._compute_value_stats_by_sensor(train_df)
-                    self.value_mean, self.value_std = self._compute_value_stats(train_df)
-                else:
-                    self.value_mean, self.value_std = self._compute_value_stats(train_df)
-                    self.value_stats_by_sensor = {}
-
-            self.sensor_vocab = self._build_sensor_vocab(train_df)
-            self.train_dataset = self._build_joint_house_dataset(train_parts, split="train")
-            self.val_dataset = self._build_joint_house_dataset(
-                self._load_house_split("val"),
-                split="eval",
-            )
-            self.test_dataset = self._build_joint_house_dataset(
-                self._load_house_split("test"),
-                split="test",
-            )
-            return
-
         train_df = self._load_csv(self.cfg.train_csv)
+        strict_names = None
+        explicit_stats = self.cfg.normalization_stats_csv is not None
+        if explicit_stats:
+            self._validate_explicit_normalization_config()
+        if self.cfg.strict_source_stats or explicit_stats:
+            # Load eval splits only to validate their device names. Their values are
+            # never passed to either statistics computation below.
+            val_df = self._load_csv(self.cfg.val_csv)
+            test_df = self._load_csv(self.cfg.test_csv)
+            validator = (
+                self._validate_strict_source_config
+                if self.cfg.strict_source_stats else self._validate_metadata_vocab
+            )
+            strict_names = validator(train_df, val_df, test_df)
+
+        # 默认沿用历史行为；strict 模式固定只使用本 run 的 train_csv。
+        stats_df = train_df
+        if explicit_stats:
+            stats_df = self._load_csv(self.cfg.normalization_stats_csv)
+            self._validate_explicit_stats(stats_df, train_df, val_df, test_df)
+        elif not self.cfg.strict_source_stats and self.cfg.vocab_stats_csv:
+            stats_df = self._load_csv(self.cfg.vocab_stats_csv)
         if self.cfg.normalize_values:
-            if str(self.cfg.value_normalization).lower() == "per_device":
-                self.value_stats_by_sensor = self._compute_value_stats_by_sensor(train_df)
+            mode = str(self.cfg.value_normalization).lower()
+            if mode not in {"global", "per_device", "context"}:
+                raise ValueError(f"unsupported value_normalization={mode!r}")
+            if mode == "context" and self.cfg.dataset_mode != "event_query":
+                raise ValueError("value_normalization='context' 仅支持 event_query 模式")
+            if mode == "per_device":
+                self.value_stats_by_sensor = self._compute_value_stats_by_sensor(stats_df)
                 if self.cfg.dataset_mode == "single_device_forecast":
                     fallback_target = self._resolve_target_sensors()[0]
                     self.value_mean, self.value_std = self.value_stats_by_sensor.get(
                         fallback_target,
-                        self._compute_value_stats(train_df),
+                        self._compute_value_stats(stats_df),
                     )
                 else:
                     # event_query 模式没有单一目标设备，缺失统计时退回全局统计。
-                    self.value_mean, self.value_std = self._compute_value_stats(train_df)
+                    # Calibration readings must not change source training fallback statistics.
+                    self.value_mean, self.value_std = self._compute_value_stats(
+                        train_df if explicit_stats else stats_df
+                    )
             else:
-                self.value_mean, self.value_std = self._compute_value_stats(train_df)
+                # global 与 context 都只需要源 train 的全局统计（context 模式拿它做回退）。
+                self.value_mean, self.value_std = self._compute_value_stats(stats_df)
                 self.value_stats_by_sensor = {}
 
-        # Build a shared vocab from the train split BEFORE constructing datasets so that
-        # multi-target sub-datasets all share identical sensor indices.
-        if self.cfg.dataset_mode == "single_device_forecast":
+        # Build a shared vocab before constructing datasets so that all splits and
+        # multi-target sub-datasets use identical sensor indices.
+        if self.cfg.strict_source_stats or explicit_stats:
+            self.sensor_vocab = self._build_sensor_vocab_from_names(strict_names)
+        elif self.cfg.dataset_mode == "single_device_forecast":
             self.sensor_vocab = self._build_sensor_vocab(train_df)
+        elif self.cfg.vocab_stats_csv:
+            # held-out 房屋的设备不在 train_csv 中，词表必须来自覆盖全部房屋的 CSV。
+            self.sensor_vocab = self._build_sensor_vocab(stats_df)
 
         self.train_dataset = self._build_dataset(train_df, split="train")
         if self.sensor_vocab is None:
             self.sensor_vocab = self.train_dataset.sensor_vocab
 
-        val_df = self._load_csv(self.cfg.val_csv)
+        if not (self.cfg.strict_source_stats or explicit_stats):
+            val_df = self._load_csv(self.cfg.val_csv)
         self.val_dataset = self._build_dataset(val_df, split="eval")
 
-        test_df = self._load_csv(self.cfg.test_csv)
+        if not (self.cfg.strict_source_stats or explicit_stats):
+            test_df = self._load_csv(self.cfg.test_csv)
         self.test_dataset = self._build_dataset(test_df, split="test")
 
-    def inverse_transform_values(self, values, device_ids=None):
+    def inverse_transform_values(self, values, device_ids=None, norm_mean=None, norm_std=None):
         arr = np.asarray(values, dtype=np.float32)
+        if norm_mean is not None and norm_std is not None:
+            # context 归一化：逐点用样本内 (mean, std) 还原。
+            means = np.asarray(norm_mean, dtype=np.float32).reshape(-1)
+            stds = np.asarray(norm_std, dtype=np.float32).reshape(-1)
+            if means.shape[0] != arr.shape[0] or stds.shape[0] != arr.shape[0]:
+                raise ValueError("norm_mean/norm_std 长度必须与 values 一致")
+            return arr * stds + means
+        if self.uses_context_normalization:
+            raise RuntimeError(
+                "value_normalization='context' 需要逐点 norm_mean/norm_std 才能反归一化"
+            )
         if self.value_stats_by_sensor:
             # Per-device denormalization: each point uses its own query device stats.
             if device_ids is not None:
@@ -466,4 +567,3 @@ class CasasDataModule:
         if self.test_dataset is None:
             raise RuntimeError("数据集尚未初始化，请先调用 setup()")
         return self._make_loader(self.test_dataset, shuffle=False)
-

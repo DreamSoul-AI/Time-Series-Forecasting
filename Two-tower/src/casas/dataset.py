@@ -14,6 +14,13 @@ import torch
 from torch.utils.data import Dataset
 
 
+def _parse_datetime(values):
+    try:
+        return pd.to_datetime(values, format="mixed")
+    except (TypeError, ValueError):
+        return pd.to_datetime(values)
+
+
 @dataclass
 class QueryConfig:
     history_window_sec: int = 3600
@@ -23,18 +30,15 @@ class QueryConfig:
     count_delta: int = 300
     query_span_sec: Optional[int] = None
     min_queries: int = 1
-    # Optional time-uniform anchor subsampling. When enabled, retain the first
-    # eligible anchor in every interval within each stream/group. This avoids
-    # letting high-frequency devices determine the number of training samples.
-    anchor_interval_sec: Optional[int] = None
     # 每设备截断：在 history 窗口内，每个设备只保留最近 K 个 event（None/<=0 表示不启用）。
     context_per_device_cap: Optional[int] = None
-    # 按设备覆盖 context cap：{device_name: cap}。未列出的设备沿用 context_per_device_cap。
-    context_per_device_cap_overrides: Optional[dict] = None
     # 每设备查询槽位：启用后 query 在未来窗口内每设备最多保留最近 K 个 event，不足补 padding。
     query_per_device_cap: Optional[int] = None
-    # per-device 选出事件后的排列方式：time/global_time 保持全局时间序；device_block 每设备一个连续 block。
+    # 事件排列方式：time/global_time 保持全局时间序；device_block 按设备分成连续 block。
+    # capped 和 uncapped 路径都只改变顺序，不改变已经选中的事件集合。
     per_device_event_order: str = "time"
+    emit_last_change_targets: bool = False
+    change_threshold_train_sigma: float = 0.25
     binary_threshold: float = 0.0
     seed: Optional[int] = None
     value_key: str = "d_value"
@@ -45,6 +49,9 @@ class QueryConfig:
     # 设备过滤：None/空列表表示不过滤。
     context_sensors: Optional[List[str]] = None
     query_sensors: Optional[List[str]] = None
+    # 按 split 覆盖 query_sensors。键用 train/val/test；eval 与 val 同义。
+    # G1 unseen-device：context 仍用全部设备，只把 query 目标按 split 切开。
+    query_sensors_by_split: Optional[Dict[str, List[str]]] = None
     # 锚点筛选用的 context 设备集合。None 表示沿用 context_sensors。
     # O2O 任务会把实际 context 限定到目标设备，但锚点仍应按 M2M 的设备池判断。
     anchor_context_sensors: Optional[List[str]] = None
@@ -62,6 +69,9 @@ class CasasDataset(Dataset):
         value_mean: float = 0.0,
         value_std: float = 1.0,
         value_stats_by_sensor: Optional[Dict[str, tuple]] = None,
+        context_normalization: bool = False,
+        context_norm_min_events: int = 2,
+        context_norm_std_floor_ratio: float = 1.0,
     ):
         self.cfg = config
         self.split = split
@@ -69,6 +79,16 @@ class CasasDataset(Dataset):
         self.value_mean = float(value_mean)
         self.value_std = float(value_std) if abs(value_std) > 1e-8 else 1.0
         self.value_stats_by_sensor = value_stats_by_sensor or {}
+        # 2026-09-24 严格协议：context 归一化。每个样本内，逐设备用其在 6h 历史窗口
+        # 内自己的读数 (mean, std) 归一化 context 值与 query 目标；窗口里没有该设备
+        # 读数时退回全局源统计 (value_mean, value_std)。推理时全部可得，不接触目标房屋
+        # 训练读数。std 下限 = context_norm_std_floor_ratio * value_std，防止窗口内恒定
+        # 读数导致目标爆炸。
+        self.context_normalization = bool(context_normalization)
+        self.context_norm_min_events = max(1, int(context_norm_min_events))
+        self.context_norm_std_floor = float(context_norm_std_floor_ratio) * self.value_std
+        if self.context_normalization and self.value_stats_by_sensor:
+            raise ValueError("context_normalization 与 per_device 统计不能同时启用")
 
         (
             self.timestamps,
@@ -104,16 +124,6 @@ class CasasDataset(Dataset):
         # 解析设备过滤集合，并预计算成员布尔掩码（覆盖全体事件）。
         self.context_sensor_ids = self._resolve_sensor_ids(config.context_sensors)
         self.query_sensor_ids = self._resolve_sensor_ids(config.query_sensors)
-        self.context_cap_overrides: Optional[Dict[int, int]] = None
-        if config.context_per_device_cap_overrides:
-            overrides: Dict[int, int] = {}
-            for name, cap_value in config.context_per_device_cap_overrides.items():
-                if name not in self.sensor_vocab:
-                    raise KeyError(
-                        f"context cap override 设备 {name} 不在 sensor_vocab 中"
-                    )
-                overrides[int(self.sensor_vocab[name])] = int(cap_value)
-            self.context_cap_overrides = overrides or None
         self.anchor_context_sensor_ids = self._resolve_sensor_ids(config.anchor_context_sensors)
         self.context_member = (
             np.isin(self.sensor_indices, self.context_sensor_ids)
@@ -159,9 +169,9 @@ class CasasDataset(Dataset):
         anchor_idx = self.anchor_indices[index]
         anchor_time = self.timestamps[anchor_idx]
 
-        context_result = self._build_context(anchor_idx)
+        context_result = self._build_context(anchor_idx, return_indices=True)
         if self.per_device_slot_mode:
-            context_sensor, context_value, context_time, context_slot_mask = context_result
+            context_sensor, context_value, context_time, context_slot_mask, context_indices = context_result
             query_sensor, query_time, query_indices, query_slot_mask = self._build_queries(anchor_idx)
             targets = self._build_targets(
                 query_indices,
@@ -170,25 +180,168 @@ class CasasDataset(Dataset):
                 query_mask=query_slot_mask,
             )
         else:
-            context_sensor, context_value, context_time = context_result
+            context_sensor, context_value, context_time, context_indices = context_result
+            context_slot_mask = None
             query_indices = self._build_queries(anchor_idx)
             query_sensor = self.sensor_indices[query_indices]
             query_time = self.timestamps[query_indices]
             targets = self._build_targets(query_indices)
 
+        if self.cfg.emit_last_change_targets:
+            targets.update(self._build_last_change_targets(context_indices, query_indices))
+
+        norm_extra = None
+        if self.context_normalization:
+            context_value, norm_extra = self._apply_context_normalization(
+                context_indices=context_indices,
+                context_sensor=context_sensor,
+                context_value=context_value,
+                context_slot_mask=context_slot_mask,
+                query_indices=query_indices,
+                query_sensor=query_sensor,
+                targets=targets,
+            )
+
         sample = {
-            "anchor_time": torch.tensor(anchor_time, dtype=torch.float32),
+            "anchor_time": torch.tensor(anchor_time, dtype=torch.float64),
             "context_sensor": torch.from_numpy(context_sensor.astype(np.int64)),
             "context_value": torch.from_numpy(context_value.astype(np.float32)),
-            "context_time": torch.from_numpy(context_time.astype(np.float32)),
+            "context_time": torch.from_numpy(context_time.astype(np.float64)),
             "query_sensor": torch.from_numpy(query_sensor.astype(np.int64)),
-            "query_time": torch.from_numpy(query_time.astype(np.float32)),
+            "query_time": torch.from_numpy(query_time.astype(np.float64)),
         }
         if self.per_device_slot_mode:
             sample["context_slot_mask"] = torch.from_numpy(context_slot_mask.astype(np.bool_))
             sample["query_slot_mask"] = torch.from_numpy(query_slot_mask.astype(np.bool_))
         sample.update({k: torch.from_numpy(v) for k, v in targets.items()})
+        if norm_extra is not None:
+            sample.update({k: torch.from_numpy(v) for k, v in norm_extra.items()})
         return sample
+
+    def _build_last_change_targets(self, context_indices, query_indices):
+        """Labels in RAW reading units, using fixed device-training std, never sample std.
+
+        Last uses only the actually selected Context; timestamp ties choose the last
+        Context position, matching query_last in the model. Missing history is masked.
+        """
+        if not self.value_stats_by_sensor:
+            raise ValueError("Last-change labels require fixed per-device training statistics")
+        last = {}
+        for idx in context_indices:
+            if idx < 0:
+                continue
+            sid = int(self.sensor_indices[idx])
+            if sid not in last or self.timestamps[idx] >= self.timestamps[last[sid]]:
+                last[sid] = idx
+        inverse_vocab = {v: k for k, v in self.sensor_vocab.items()}
+        label = np.zeros((len(query_indices), 1), dtype=np.float32)
+        valid = np.zeros(len(query_indices), dtype=np.bool_)
+        for j, idx in enumerate(query_indices):
+            if idx < 0:
+                continue
+            sid = int(self.sensor_indices[idx])
+            if sid not in last:
+                continue
+            std = float(self.value_stats_by_sensor[inverse_vocab[sid]][1])
+            if not np.isfinite(std) or std <= 0:
+                raise ValueError("Invalid training std for change labels")
+            delta_raw = abs(float(self.raw_values[idx, 0]) - float(self.raw_values[last[sid], 0]))
+            label[j, 0] = delta_raw > self.cfg.change_threshold_train_sigma * std
+            valid[j] = True
+        return {"target_change": label, "mask_change": valid}
+
+    # ------------------------------------------------------------------
+    # context 归一化（2026-09-24 严格协议）
+    # ------------------------------------------------------------------
+    def _context_device_stats(
+        self,
+        context_indices: np.ndarray,
+        context_slot_mask: Optional[np.ndarray],
+    ) -> Dict[int, tuple[float, float, int]]:
+        """历史窗口内逐设备 (mean, std_eff, count)，只用 context 事件的原始读数。"""
+        if context_indices is None or context_indices.shape[0] == 0:
+            return {}
+        valid = context_indices >= 0
+        if context_slot_mask is not None:
+            valid &= ~context_slot_mask.astype(bool)
+        idx = context_indices[valid]
+        if idx.shape[0] == 0:
+            return {}
+        sensors = self.sensor_indices[idx]
+        raw = self.raw_values[idx, 0].astype(np.float64)
+        stats: Dict[int, tuple[float, float, int]] = {}
+        for sensor_id in np.unique(sensors):
+            vals = raw[sensors == sensor_id]
+            n = int(vals.shape[0])
+            mean = float(vals.mean())
+            if n >= self.context_norm_min_events:
+                std = float(vals.std())
+                std_eff = max(std, self.context_norm_std_floor)
+            else:
+                std_eff = self.value_std
+            if not np.isfinite(std_eff) or std_eff < 1e-8:
+                std_eff = self.value_std
+            stats[int(sensor_id)] = (mean, std_eff, n)
+        return stats
+
+    def _lookup_context_stats(
+        self,
+        stats: Dict[int, tuple[float, float, int]],
+        sensor_id: int,
+    ) -> tuple[float, float, bool]:
+        """返回 (mean, std, fallback)；设备不在窗口里时退回全局源统计。"""
+        entry = stats.get(int(sensor_id))
+        if entry is None:
+            return self.value_mean, self.value_std, True
+        return entry[0], entry[1], False
+
+    def _apply_context_normalization(
+        self,
+        context_indices: np.ndarray,
+        context_sensor: np.ndarray,
+        context_value: np.ndarray,
+        context_slot_mask: Optional[np.ndarray],
+        query_indices: np.ndarray,
+        query_sensor: np.ndarray,
+        targets: Dict[str, np.ndarray],
+    ):
+        stats = self._context_device_stats(context_indices, context_slot_mask)
+
+        # context 值：逐事件用其设备的窗口统计重新归一化（padding 槽位保持 0）。
+        ctx = np.zeros_like(context_value, dtype=np.float32)
+        ctx_valid = context_indices >= 0
+        if context_slot_mask is not None:
+            ctx_valid &= ~context_slot_mask.astype(bool)
+        for pos in np.flatnonzero(ctx_valid):
+            mean, std, _ = self._lookup_context_stats(stats, int(context_sensor[pos]))
+            raw = self.raw_values[int(context_indices[pos])].astype(np.float64)
+            ctx[pos] = ((raw - mean) / std).astype(np.float32)
+
+        # query 目标：用 query 设备的窗口统计；同时输出每个 query 的 (mean, std, fallback)
+        # 供反归一化与诊断。padding query 保持 (0, 1, False)。
+        L = int(np.asarray(query_sensor).shape[0])
+        q_mean = np.zeros((L,), dtype=np.float32)
+        q_std = np.ones((L,), dtype=np.float32)
+        q_fallback = np.zeros((L,), dtype=np.bool_)
+        reg = targets["target_reg"]
+        mask_reg = targets["mask_reg"]
+        for i in range(L):
+            event_idx = int(query_indices[i])
+            if event_idx < 0:
+                continue
+            mean, std, fallback = self._lookup_context_stats(stats, int(query_sensor[i]))
+            q_mean[i] = mean
+            q_std[i] = std
+            q_fallback[i] = fallback
+            if mask_reg[i]:
+                raw = self.raw_values[event_idx].astype(np.float64)
+                reg[i] = ((raw - mean) / std).astype(np.float32)
+        targets["target_reg"] = reg
+        return ctx, {
+            "query_norm_mean": q_mean,
+            "query_norm_std": q_std,
+            "query_norm_fallback": q_fallback,
+        }
 
     # ------------------------------------------------------------------
     # 数据准备
@@ -209,7 +362,7 @@ class CasasDataset(Dataset):
 
         ts_raw = df[cfg.timestamp_key]
 
-        def _calendar_relative_seconds(ts_dt: pd.Series):
+        def _calendar_relative_seconds(ts_dt):
             """E0.2 修复：时间原点取首事件所在周的周一 00:00（本地时间）。
 
             这样 remainder(t, 86400) 等于真实本地时刻、remainder(t, 604800) 是
@@ -227,14 +380,18 @@ class CasasDataset(Dataset):
                 timestamps = ts_raw.astype(np.float64)
                 base_ts = float(timestamps.min())
             else:
-                ts_dt = pd.to_datetime(ts_raw)
+                ts_dt = _parse_datetime(ts_raw)
                 timestamps, base_ts = _calendar_relative_seconds(ts_dt)
         except TypeError:
             # numpy 2.x 下 StringDtype 的兼容处理
-            ts_dt = pd.to_datetime(ts_raw)
+            ts_dt = _parse_datetime(ts_raw)
             timestamps, base_ts = _calendar_relative_seconds(ts_dt)
 
-        df = df.assign(_ts=timestamps).sort_values("_ts").reset_index(drop=True)
+        df = (
+            df.assign(_ts=timestamps, _order=np.arange(len(df), dtype=np.int64))
+            .sort_values(["_ts", "_order"], kind="mergesort")
+            .reset_index(drop=True)
+        )
         timestamps = df["_ts"].to_numpy(np.float64)
 
         if cfg.sensor_key not in df:
@@ -320,6 +477,14 @@ class CasasDataset(Dataset):
                 "time/global_time/chronological/device_block/block"
             )
         return aliases[value]
+
+    def _order_event_indices(self, indices: np.ndarray) -> np.ndarray:
+        """Apply the configured event order without changing the selected events."""
+        if self.per_device_event_order == "time" or indices.shape[0] <= 1:
+            return indices
+        sensor_ids = self.sensor_indices[indices]
+        order = np.argsort(sensor_ids, kind="stable")
+        return indices[order]
 
     def _sensor_ids_for_anchor(self, member: Optional[np.ndarray], anchor_idx: int) -> np.ndarray:
         if member is self.context_member:
@@ -421,12 +586,8 @@ class CasasDataset(Dataset):
         history = cfg.history_window_sec
         future_span = self._get_query_span()
         min_future_events = max(1, cfg.min_queries)
-        anchor_interval_sec = cfg.anchor_interval_sec
-        if anchor_interval_sec is not None and anchor_interval_sec <= 0:
-            anchor_interval_sec = None
 
         anchors = []
-        retained_buckets = set()
         for idx, t in enumerate(self.timestamps):
             if self.group_indices is None:
                 stream_start = self.timestamps[0]
@@ -455,34 +616,13 @@ class CasasDataset(Dataset):
                     and not self.anchor_context_member[context_indices].any()
                 ):
                     continue
-            future_indices = self._future_event_indices(t, anchor_idx=idx)
-            if self.per_device_slot_mode and future_indices.shape[0] > 0:
-                cap = int(cfg.query_per_device_cap)
-                sensor_ids = self._sensor_ids_for_anchor(self.query_member, idx)
-                if sensor_ids.shape[0] == 0:
-                    future_count = 0
-                else:
-                    future_sensors = self.sensor_indices[future_indices]
-                    counts = np.bincount(
-                        future_sensors,
-                        minlength=max(int(sensor_ids.max()) + 1, int(future_sensors.max()) + 1),
-                    )
-                    future_count = int(np.minimum(counts[sensor_ids], cap).sum())
+            if self.per_device_slot_mode:
+                future_indices = self._build_queries(idx)[2]
+                future_indices = future_indices[future_indices >= 0]
             else:
-                future_count = int(future_indices.shape[0])
-            if future_count < min_future_events:
+                future_indices = self._future_event_indices(t, anchor_idx=idx)
+            if future_indices.shape[0] < min_future_events:
                 continue
-            if anchor_interval_sec is not None:
-                group_id = (
-                    0
-                    if self.group_indices is None
-                    else int(self.group_indices[idx])
-                )
-                bucket = int((t - stream_start) // anchor_interval_sec)
-                bucket_key = (group_id, bucket)
-                if bucket_key in retained_buckets:
-                    continue
-                retained_buckets.add(bucket_key)
             anchors.append(idx)
         return anchors
 
@@ -511,7 +651,7 @@ class CasasDataset(Dataset):
             indices = indices[self.query_member[indices]]
         return indices
 
-    def _build_context(self, anchor_idx: int):
+    def _build_context(self, anchor_idx: int, return_indices: bool = False):
         cfg = self.cfg
         anchor_time = self.timestamps[anchor_idx]
         left_bound = anchor_time - cfg.history_window_sec
@@ -525,19 +665,19 @@ class CasasDataset(Dataset):
         if self.per_device_slot_mode:
             cap = int(cfg.context_per_device_cap)
             sensor_ids = self._sensor_ids_for_anchor(self.context_member, anchor_idx)
-            sensor, value, time, _, mask = self._build_per_device_slots(
+            sensor, value, time, slot_indices, mask = self._build_per_device_slots(
                 context_indices,
                 sensor_ids,
                 cap,
                 take="last",
             )
+            if return_indices:
+                return sensor, value, time, mask, slot_indices
             return sensor, value, time, mask
 
         # 每设备截断：在 history 窗口内，每个设备只保留最近 K 个 event（保持时间序）。
         cap = getattr(cfg, "context_per_device_cap", None)
-        overrides = self.context_cap_overrides
-        has_default_cap = cap is not None and cap > 0
-        if (has_default_cap or overrides) and context_indices.shape[0] > 0:
+        if cap is not None and cap > 0 and context_indices.shape[0] > 0:
             devs = self.sensor_indices[context_indices]
             # context_indices 为时间升序；反转后取每设备前 K 个 = 最近 K 个。
             rev = devs[::-1]
@@ -550,25 +690,19 @@ class CasasDataset(Dataset):
             )
             ranks = np.empty(rev.shape[0], dtype=np.int64)
             ranks[sort_idx] = ranks_sorted
-            default_cap = int(cap) if has_default_cap else np.iinfo(np.int64).max
-            if overrides:
-                caps = np.full(rev.shape[0], default_cap, dtype=np.int64)
-                for sensor_id, sensor_cap in overrides.items():
-                    caps[rev == sensor_id] = sensor_cap
-                keep = (ranks < caps)[::-1]
-            else:
-                keep = (ranks < default_cap)[::-1]
+            keep = (ranks < cap)[::-1]
             context_indices = context_indices[keep]
+
+        if context_indices.shape[0] > cfg.context_max_len:
+            context_indices = context_indices[-cfg.context_max_len :]
+        context_indices = self._order_event_indices(context_indices)
 
         sensor = self.sensor_indices[context_indices]
         value = self.values[context_indices]
         time = self.timestamps[context_indices]
 
-        if sensor.shape[0] > cfg.context_max_len:
-            sensor = sensor[-cfg.context_max_len :]
-            value = value[-cfg.context_max_len :]
-            time = time[-cfg.context_max_len :]
-
+        if return_indices:
+            return sensor, value, time, context_indices
         return sensor, value, time
 
     def _build_queries(self, anchor_idx: int):
@@ -612,6 +746,7 @@ class CasasDataset(Dataset):
                     dtype=np.int64,
                 )
                 query_indices = future_indices[positions]
+        query_indices = self._order_event_indices(query_indices)
         return query_indices.astype(np.int64)
 
     def _build_targets(
@@ -758,7 +893,7 @@ def casas_collate_fn(batch: List[Dict]):
     anchor_time = torch.stack([b["anchor_time"] for b in batch]).to(device)
     loss_mask = mask_binary | mask_count | mask_tte | mask_reg
 
-    return {
+    out = {
         "anchor_time": anchor_time,
         "context_sensor": context_sensor.to(device),
         "context_value": context_value.to(device),
@@ -777,3 +912,14 @@ def casas_collate_fn(batch: List[Dict]):
         "mask_reg": mask_reg,
         "loss_mask": loss_mask,
     }
+    if all("target_change" in b for b in batch):
+        out["target_change"], out["mask_change"] = pad_targets("target_change", "mask_change")
+    # context 归一化的逐 query 统计（有则全 batch 都有）；padding 位补 (0, 1, False)。
+    if all("query_norm_mean" in b for b in batch):
+        q_mean, _ = pad_sequence([b["query_norm_mean"] for b in batch], pad_value=0.0)
+        q_std, _ = pad_sequence([b["query_norm_std"] for b in batch], pad_value=1.0)
+        q_fb, _ = pad_sequence([b["query_norm_fallback"] for b in batch], pad_value=False)
+        out["query_norm_mean"] = q_mean.to(device)
+        out["query_norm_std"] = q_std.to(device)
+        out["query_norm_fallback"] = q_fb.to(device)
+    return out

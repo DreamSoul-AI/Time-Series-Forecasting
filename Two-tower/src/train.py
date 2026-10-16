@@ -26,8 +26,6 @@ from casas import (
     apply_task_config,
     DualTowerModel,
     DualTowerConfig,
-    TSLibAdapterConfig,
-    TSLibForecastAdapter,
     MultiTaskLoss,
     LossConfig,
 )
@@ -97,6 +95,13 @@ def prepare_runtime_paths(cfg: dict) -> dict:
     if "dir" in checkpoint_cfg:
         checkpoint_cfg["dir"] = resolve_project_path(checkpoint_cfg["dir"])
     runtime_cfg["checkpoint"] = checkpoint_cfg
+
+    model_cfg = dict(runtime_cfg.get("model", {}))
+    if model_cfg.get("semantic_device_embedding_path"):
+        model_cfg["semantic_device_embedding_path"] = resolve_project_path(
+            model_cfg["semantic_device_embedding_path"]
+        )
+    runtime_cfg["model"] = model_cfg
     return runtime_cfg
 
 
@@ -110,6 +115,19 @@ def set_random_seed(seed: int) -> None:
     if hasattr(torch.backends, "cudnn"):
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
+
+
+def resolve_training_device(train_cfg: dict) -> torch.device:
+    """Resolve the requested device without silently falling back from CUDA."""
+    requested = str(train_cfg.get("device", "auto")).strip().lower()
+    if requested == "auto":
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if requested.startswith("cuda") and not torch.cuda.is_available():
+        raise RuntimeError(
+            f"Training requested device={requested!r}, but CUDA is unavailable. "
+            "Refusing to fall back to CPU."
+        )
+    return torch.device(requested)
 
 
 def _pid_is_alive(pid: int) -> bool:
@@ -174,14 +192,15 @@ def create_query_config(cfg: dict) -> QueryConfig:
         count_delta=qc.get('count_delta', 300),
         query_span_sec=qc.get('query_span_sec', None),
         min_queries=qc.get('min_queries', 1),
-        anchor_interval_sec=qc.get('anchor_interval_sec', None),
         context_sensors=qc.get('context_sensors', None),
         query_sensors=qc.get('query_sensors', None),
+        query_sensors_by_split=qc.get('query_sensors_by_split', None),
         context_per_device_cap=qc.get('context_per_device_cap', None),
-        context_per_device_cap_overrides=qc.get('context_per_device_cap_overrides', None),
         query_per_device_cap=qc.get('query_per_device_cap', None),
         per_device_event_order=qc.get('per_device_event_order', 'time'),
         group_key=qc.get('group_key', None),
+        emit_last_change_targets=bool(qc.get('emit_last_change_targets', False)),
+        change_threshold_train_sigma=float(qc.get('change_threshold_train_sigma', 0.25)),
         anchor_context_sensors=qc.get('anchor_context_sensors', None),
     )
     return apply_task_config(cfg, query_cfg)
@@ -200,8 +219,6 @@ def create_data_module(cfg: dict) -> CasasDataModule:
         train_csv=data_cfg.get('train_csv', 'train.csv'),
         val_csv=data_cfg.get('val_csv', 'val.csv'),
         test_csv=data_cfg.get('test_csv', 'test.csv'),
-        joint_house_mode=str(data_cfg.get('joint_house_mode', 'none')),
-        house_csvs=data_cfg.get('house_csvs', None),
         batch_size=data_cfg.get('batch_size', 8),
         num_workers=data_cfg.get('num_workers', 1),
         pin_memory=data_cfg.get('pin_memory', True),
@@ -209,49 +226,27 @@ def create_data_module(cfg: dict) -> CasasDataModule:
         dataset_kwargs=task_cfg,
         normalize_values=bool(data_cfg.get('normalize_values', False)),
         value_normalization=str(data_cfg.get('value_normalization', 'global')),
+        context_norm_min_events=int(data_cfg.get('context_norm_min_events', 2)),
+        context_norm_std_floor_ratio=float(data_cfg.get('context_norm_std_floor_ratio', 1.0)),
         pad_context_to_max=bool(data_cfg.get('pad_context_to_max', False)),
+        vocab_stats_csv=data_cfg.get('vocab_stats_csv', None),
+        normalization_stats_csv=data_cfg.get('normalization_stats_csv', None),
+        sensor_vocab_names=data_cfg.get('sensor_vocab_names', None),
+        strict_source_stats=bool(data_cfg.get('strict_source_stats', False)),
     )
 
     return CasasDataModule(CasasDataConfig_obj, query_cfg)
 
 
-def create_model(cfg: dict, device: torch.device) -> torch.nn.Module:
+def create_model(cfg: dict, device: torch.device) -> DualTowerModel:
     """创建模型"""
     model_cfg = cfg.get('model', {})
 
-    if str(model_cfg.get('family', '')).lower() == 'tslib':
-        adapter_cfg = TSLibAdapterConfig(
-            model_name=model_cfg.get('tslib_model', model_cfg.get('name', 'DLinear')),
-            tslib_root=resolve_project_path(model_cfg.get('tslib_root')) or '',
-            seq_len=int(model_cfg.get('seq_len', model_cfg.get('context_max_len', 32))),
-            pred_len=int(model_cfg.get('pred_len', 4)),
-            enc_in=int(model_cfg.get('enc_in', 1)),
-            d_model=int(model_cfg.get('d_model', 64)),
-            d_ff=int(model_cfg.get('d_ff', 128)),
-            e_layers=int(model_cfg.get('e_layers', 2)),
-            n_heads=int(model_cfg.get('n_heads', model_cfg.get('attention_heads', 4))),
-            dropout=float(model_cfg.get('dropout', 0.1)),
-            moving_avg=int(model_cfg.get('moving_avg', 25)),
-            top_k=int(model_cfg.get('top_k', 3)),
-            num_kernels=int(model_cfg.get('num_kernels', 6)),
-            factor=int(model_cfg.get('factor', 3)),
-            activation=str(model_cfg.get('activation', 'gelu')),
-            embed=str(model_cfg.get('embed', 'fixed')),
-            freq=str(model_cfg.get('freq', 'h')),
-            channel_independence=bool(model_cfg.get('channel_independence', True)),
-            down_sampling_layers=int(model_cfg.get('down_sampling_layers', 3)),
-            down_sampling_window=int(model_cfg.get('down_sampling_window', 2)),
-            down_sampling_method=str(model_cfg.get('down_sampling_method', 'avg')),
-            decomp_method=str(model_cfg.get('decomp_method', 'moving_avg')),
-            use_norm=int(model_cfg.get('use_norm', 1)),
-            patch_len=int(model_cfg.get('patch_len', 8)),
-            patch_stride=int(model_cfg.get('patch_stride', 4)),
-            dlinear_individual=bool(model_cfg.get('dlinear_individual', False)),
-            context_padding_mode=str(model_cfg.get('context_padding_mode', 'reject')),
-        )
-        return TSLibForecastAdapter(adapter_cfg).to(device)
-
     dual_cfg = DualTowerConfig(
+        timemixer_internal_normalization=bool(model_cfg.get("timemixer_internal_normalization", True)),
+        sample_device_normalization=bool(model_cfg.get("sample_device_normalization", False)),
+        last_strategy=str(model_cfg.get("last_strategy", "none")),
+        change_gate_probability=float(model_cfg.get("change_gate_probability", 0.5)),
         num_sensors=model_cfg.get('num_sensors', 16),
         d_model=model_cfg.get('d_model', 64),
         pred_len=model_cfg.get('pred_len', 96),
@@ -265,20 +260,41 @@ def create_model(cfg: dict, device: torch.device) -> torch.nn.Module:
         channel_independence=model_cfg.get('channel_independence', True),
         rff_dim=model_cfg.get('rff_dim', 16),
         rff_scale=model_cfg.get('rff_scale', 0.01),
+        time_feature_scale_mode=str(
+            model_cfg.get('time_feature_scale_mode', 'all_tokens')
+        ),
+        time_rff_trainable=bool(model_cfg.get('time_rff_trainable', False)),
+        query_use_delta_embedding=bool(model_cfg.get('query_use_delta_embedding', False)),
+        query_delta_num_buckets=int(model_cfg.get('query_delta_num_buckets', 16)),
+        query_delta_max_sec=float(model_cfg.get('query_delta_max_sec', 1800.0)),
+        query_self_attention_layers=int(model_cfg.get('query_self_attention_layers', 0)),
+        interaction_layers=int(model_cfg.get('interaction_layers', 1)),
+        interaction_gated_residual=bool(model_cfg.get('interaction_gated_residual', False)),
         query_mlp_layers=model_cfg.get('query_mlp_layers', 2),
         query_mlp_hidden=model_cfg.get('query_mlp_hidden', 64),
         context_backbone=model_cfg.get('context_backbone', 'legacy'),
         timemixer_pred_len=model_cfg.get('timemixer_pred_len', 0),
+        timemixer_denorm_mode=str(
+            model_cfg.get('timemixer_denorm_mode', 'legacy')
+        ),
         tfmixer_num_freqs=int(model_cfg.get('tfmixer_num_freqs', 32)),
-        tfmixer_npatch=int(model_cfg.get('tfmixer_npatch', 24)),
-        tfmixer_num_queries=int(model_cfg.get('tfmixer_num_queries', 8)),
-        tfmixer_layers=int(model_cfg.get('tfmixer_layers', 2)),
+        tfmixer_npatch=int(model_cfg.get('tfmixer_npatch', 16)),
+        tfmixer_te_dim=int(model_cfg.get('tfmixer_te_dim', 8)),
+        tfmixer_nlayer=int(model_cfg.get('tfmixer_nlayer', 2)),
+        tfmixer_tf_layer=int(model_cfg.get('tfmixer_tf_layer', 2)),
+        tfmixer_k=int(model_cfg.get('tfmixer_k', 8)),
         tfmixer_time_scale_sec=float(model_cfg.get('tfmixer_time_scale_sec', 21600.0)),
-        tfmixer_ff_mult=int(model_cfg.get('tfmixer_ff_mult', 2)),
-        mtan_num_ref_points=int(model_cfg.get('mtan_num_ref_points', 32)),
-        mtan_time_scale_sec=float(model_cfg.get('mtan_time_scale_sec', 21600.0)),
-        mtan_layers=int(model_cfg.get('mtan_layers', 2)),
-        mtan_ff_mult=int(model_cfg.get('mtan_ff_mult', 2)),
+        tfmixer_add_device_embedding=bool(model_cfg.get('tfmixer_add_device_embedding', True)),
+        use_device_embedding=bool(model_cfg.get('use_device_embedding', True)),
+        device_embedding_mode=str(model_cfg.get('device_embedding_mode', 'learned')),
+        timemixer_share_device_embedding=bool(
+            model_cfg.get('timemixer_share_device_embedding', False)
+        ),
+        semantic_device_embedding_path=str(
+            model_cfg.get('semantic_device_embedding_path', '')
+        ),
+        semantic_device_names=model_cfg.get('semantic_device_names'),
+        use_time_embedding=bool(model_cfg.get('use_time_embedding', True)),
         enable_seq_mixing=model_cfg.get('enable_seq_mixing', False),
         seq_mixing_layers=model_cfg.get('seq_mixing_layers', 3),
         use_role_embedding=model_cfg.get('use_role_embedding', True),
@@ -297,9 +313,27 @@ def create_model(cfg: dict, device: torch.device) -> torch.nn.Module:
         dual_tower_output_denorm=model_cfg.get('dual_tower_output_denorm', False),
         query_decoder_mode=model_cfg.get('query_decoder_mode', 'bias'),
         query_decoder_delta_scale=float(model_cfg.get('query_decoder_delta_scale', 1.0)),
+        attention_key_source=model_cfg.get('attention_key_source', 'auto'),
         metadata_attn_use_value=bool(model_cfg.get('metadata_attn_use_value', False)),
         metadata_attn_concat_query=bool(model_cfg.get('metadata_attn_concat_query', False)),
         metadata_attn_direct_score=bool(model_cfg.get('metadata_attn_direct_score', False)),
+        metadata_attn_score_transform=str(
+            model_cfg.get('metadata_attn_score_transform', 'softmax')
+        ),
+        metadata_attn_use_seq_mixing=bool(
+            model_cfg.get('metadata_attn_use_seq_mixing', True)
+        ),
+        query_midlayer_injection=bool(
+            model_cfg.get('query_midlayer_injection', False)
+        ),
+        query_midlayer_bidirectional=bool(
+            model_cfg.get('query_midlayer_bidirectional', False)
+        ),
+        query_output_tower=str(model_cfg.get('query_output_tower', 'context')),
+        metadata_attn_zero_init_gate=bool(
+            model_cfg.get('metadata_attn_zero_init_gate', False)
+        ),
+        query_decoder_head_mode=model_cfg.get('query_decoder_head_mode', 'linear'),
         ca_select_init_bias=float(model_cfg.get('ca_select_init_bias', 0.0)),
         ca_select_modulation_alpha=float(model_cfg.get('ca_select_modulation_alpha', 0.1)),
         slot_num=int(model_cfg.get('slot_num', 16)),
@@ -314,6 +348,42 @@ def create_model(cfg: dict, device: torch.device) -> torch.nn.Module:
     )
 
     return DualTowerModel(dual_cfg).to(device)
+
+
+def effective_model_flags(model) -> dict:
+    """读取模型实例上真正生效的开关，用于落盘自证配置已传达到模型。
+
+    YAML 写了开关但 create_model 漏接线时（E2-L1 踩过），这里会记录默认值而非
+    配置值，事后比对即可发现。
+    """
+    base = model.module if hasattr(model, 'module') else model
+    names = [
+        'query_tower_mode',
+        'attention_key_source',
+        'metadata_attn_score_transform',
+        'metadata_attn_direct_score',
+        'metadata_attn_use_seq_mixing',
+        'metadata_attn_zero_init_gate',
+        'metadata_attn_use_value',
+        'query_decoder_mode',
+        'query_output_tower',
+        'query_midlayer_bidirectional',
+    ]
+    flags = {}
+    for name in names:
+        if hasattr(base, name):
+            flags[name] = getattr(base, name)
+    flags['metadata_hyper_linear_present'] = (
+        getattr(base, 'metadata_hyper_linear', None) is not None
+    )
+    injections = getattr(getattr(base, 'query_tower', None), 'midlayer_injections', None)
+    flags['query_midlayer_injection_layers'] = 0 if injections is None else len(injections)
+    flags['query_tower_output_head_present'] = (
+        getattr(base, 'query_tower_output_head', None) is not None
+    )
+    bi = getattr(base, 'bidirectional_injections', None)
+    flags['bidirectional_injection_layers'] = 0 if bi is None else len(bi)
+    return flags
 
 
 def create_scheduler(optimizer, scheduler_cfg: dict):
@@ -345,26 +415,19 @@ def apply_epoch_warmup(optimizer, base_lrs: list[float], epoch: int, scheduler_c
     return True
 
 
-def train_one_epoch(
-    model,
-    dataloader,
-    optimizer,
-    criterion,
-    device,
-    epoch: int,
-    max_batches: int | None = None,
-):
+from casas.last_prediction import forecast_loss, ForecastDiagnostics
+
+def train_one_epoch(model, dataloader, optimizer, criterion, device, epoch: int):
     """训练一个 epoch"""
     model.train()
     total_loss = 0.0
     num_batches = 0
     total_squared_error = 0.0
     total_valid_values = 0
+    diagnostics = ForecastDiagnostics()
     start_time = time.time()
 
     for batch_idx, batch in enumerate(dataloader):
-        if max_batches is not None and batch_idx >= max_batches:
-            break
         # 移动到设备
         for k, v in batch.items():
             if isinstance(v, torch.Tensor):
@@ -378,10 +441,8 @@ def train_one_epoch(
 
         # 计算损失 - 使用字典格式
         if target_reg is not None:
-            preds = {"reg": prediction}
-            targets = {"target_reg": target_reg}
-            masks = {"mask_reg": mask_reg} if mask_reg is not None else {}
-            loss, loss_items = criterion(preds, targets, masks)
+            loss, loss_items = forecast_loss(outputs, batch, criterion)
+            diagnostics.update(outputs, batch, loss_items)
         else:
             continue
 
@@ -414,23 +475,23 @@ def train_one_epoch(
     avg_loss = total_loss / max(num_batches, 1)
     train_rmse = math.sqrt(total_squared_error / total_valid_values) if total_valid_values > 0 else float("nan")
     return {
+        **diagnostics.result(),
         "loss": avg_loss,
         "rmse": train_rmse,
     }
 
 
-def evaluate(model, dataloader, criterion, device, max_batches: int | None = None):
+def evaluate(model, dataloader, criterion, device):
     """评估模型"""
     model.eval()
     total_loss = 0.0
     num_batches = 0
     total_squared_error = 0.0
     total_valid_values = 0
+    diagnostics = ForecastDiagnostics()
 
     with torch.no_grad():
-        for batch_idx, batch in enumerate(dataloader):
-            if max_batches is not None and batch_idx >= max_batches:
-                break
+        for batch in dataloader:
             for k, v in batch.items():
                 if isinstance(v, torch.Tensor):
                     batch[k] = v.to(device)
@@ -441,10 +502,8 @@ def evaluate(model, dataloader, criterion, device, max_batches: int | None = Non
             mask_reg = batch.get('mask_reg')
 
             if target_reg is not None:
-                preds = {"reg": prediction}
-                targets = {"target_reg": target_reg}
-                masks = {"mask_reg": mask_reg} if mask_reg is not None else {}
-                loss, loss_items = criterion(preds, targets, masks)
+                loss, loss_items = forecast_loss(outputs, batch, criterion)
+                diagnostics.update(outputs, batch, loss_items)
                 total_loss += loss.item()
                 num_batches += 1
 
@@ -461,12 +520,13 @@ def evaluate(model, dataloader, criterion, device, max_batches: int | None = Non
     avg_loss = total_loss / max(num_batches, 1)
     val_rmse = math.sqrt(total_squared_error / total_valid_values) if total_valid_values > 0 else float("nan")
     return {
+        **diagnostics.result(),
         "loss": avg_loss,
         "rmse": val_rmse,
     }
 
 
-def collect_split_predictions(model, dataloader, device, max_batches: int | None = None):
+def collect_split_predictions(model, dataloader, device):
     """收集数据集上的预测值、真实标签与 query 元数据（仅保留有效 mask）。"""
     model.eval()
     predictions = []
@@ -474,11 +534,14 @@ def collect_split_predictions(model, dataloader, device, max_batches: int | None
     query_times = []
     device_ids = []
     horizons = []
+    norm_means = []
+    norm_stds = []
+    norm_fallbacks = []
+    diagnostics = ForecastDiagnostics()
+    diagnostic_criterion = MultiTaskLoss(LossConfig(binary_weight=1., reg_weight=1., regression_type='mse'))
 
     with torch.no_grad():
-        for batch_idx, batch in enumerate(dataloader):
-            if max_batches is not None and batch_idx >= max_batches:
-                break
+        for batch in dataloader:
             for k, v in batch.items():
                 if isinstance(v, torch.Tensor):
                     batch[k] = v.to(device)
@@ -490,6 +553,9 @@ def collect_split_predictions(model, dataloader, device, max_batches: int | None
 
             if target_reg is None:
                 continue
+            if model.cfg.last_strategy != 'none':
+                _, components = forecast_loss(outputs, batch, diagnostic_criterion)
+                diagnostics.update(outputs, batch, components)
 
             if mask_reg is not None:
                 valid_mask = mask_reg
@@ -512,17 +578,27 @@ def collect_split_predictions(model, dataloader, device, max_batches: int | None
                 if "query_time" in batch and "anchor_time" in batch:
                     horizon = batch["query_time"] - batch["anchor_time"].unsqueeze(1)
                     horizons.append(horizon.masked_select(valid_mask).detach().cpu())
+                if "query_norm_mean" in batch:
+                    norm_means.append(batch["query_norm_mean"].masked_select(valid_mask).detach().cpu())
+                    norm_stds.append(batch["query_norm_std"].masked_select(valid_mask).detach().cpu())
+                    norm_fallbacks.append(batch["query_norm_fallback"].masked_select(valid_mask).detach().cpu())
 
     if not predictions:
         return [], [], {}
 
     metadata = {}
+    if model.cfg.last_strategy != 'none':
+        metadata['last_strategy_diagnostics'] = diagnostics.result()
     if query_times:
         metadata["query_times"] = torch.cat(query_times).tolist()
     if device_ids:
         metadata["device_ids"] = torch.cat(device_ids).tolist()
     if horizons:
         metadata["horizons"] = torch.cat(horizons).tolist()
+    if norm_means:
+        metadata["norm_means"] = torch.cat(norm_means).tolist()
+        metadata["norm_stds"] = torch.cat(norm_stds).tolist()
+        metadata["norm_fallbacks"] = torch.cat(norm_fallbacks).tolist()
 
     return torch.cat(predictions).tolist(), torch.cat(labels).tolist(), metadata
 
@@ -536,28 +612,31 @@ def save_best_model_split_artifacts(
     data_module: CasasDataModule,
     prefix: str,
     title: str,
-    max_batches: int | None = None,
+    reload_checkpoint: bool = True,
 ):
     """加载 best model，在指定数据集上生成预测对比图与 CSV。"""
     if not checkpoint_path.exists():
         return None
 
-    checkpoint = torch.load(checkpoint_path, map_location=device)
-    model.load_state_dict(checkpoint['model_state_dict'])
-    predictions, labels, metadata = collect_split_predictions(
-        model, dataloader, device, max_batches=max_batches
-    )
+    if reload_checkpoint:
+        checkpoint = torch.load(checkpoint_path, map_location=device)
+        model.load_state_dict(checkpoint['model_state_dict'])
+    predictions, labels, metadata = collect_split_predictions(model, dataloader, device)
     if not predictions:
         return None
 
+    if 'last_strategy_diagnostics' in metadata:
+        with (output_dir / f'{prefix}_last_diagnostics.json').open('w') as f:
+            json.dump(metadata['last_strategy_diagnostics'], f, indent=2)
     sensor_indices = metadata.get('device_ids')
-    normalized_predictions = np.asarray(predictions, dtype=np.float32)
-    normalized_labels = np.asarray(labels, dtype=np.float32)
+    norm_kwargs = {}
+    if metadata.get('norm_means') is not None:
+        norm_kwargs = dict(norm_mean=metadata['norm_means'], norm_std=metadata['norm_stds'])
     predictions = data_module.inverse_transform_values(
-        normalized_predictions, sensor_indices
+        predictions, sensor_indices, **norm_kwargs
     ).tolist()
     labels = data_module.inverse_transform_values(
-        normalized_labels, sensor_indices
+        labels, sensor_indices, **norm_kwargs
     ).tolist()
     device_names = None
     if data_module.sensor_vocab:
@@ -574,14 +653,6 @@ def save_best_model_split_artifacts(
         horizons=metadata.get("horizons"),
         device_names=device_names,
     )
-
-    if artifact is not None:
-        normalized_diff = normalized_predictions - normalized_labels
-        artifact['normalized_metrics'] = {
-            'rmse': float(np.sqrt(np.mean(normalized_diff ** 2))),
-            'mae': float(np.mean(np.abs(normalized_diff))),
-            'num_points': int(normalized_diff.size),
-        }
 
     if artifact is not None and sensor_indices:
         import numpy as _np
@@ -600,7 +671,14 @@ def save_best_model_split_artifacts(
                 'mae': float(_np.mean(_np.abs(diff))),
                 'num_points': int(m.sum()),
             }
+            if metadata.get('norm_fallbacks') is not None:
+                fb = _np.asarray(metadata['norm_fallbacks'], dtype=bool)
+                per_target[name]['context_norm_fallback_rate'] = float(fb[m].mean())
         artifact['per_target_metrics'] = per_target
+        if metadata.get('norm_fallbacks') is not None:
+            fb = _np.asarray(metadata['norm_fallbacks'], dtype=bool)
+            artifact['context_norm_fallback_rate'] = float(fb.mean())
+            artifact['context_norm_fallback_points'] = int(fb.sum())
 
     return artifact
 
@@ -615,14 +693,6 @@ def main():
         cfg.setdefault('model', {})['freeze_context'] = True
     control_cfg = cfg.get('control', {})
     model_cfg_runtime = cfg.get('model', {})
-    model_family = str(model_cfg_runtime.get('family', 'dual_tower')).lower()
-    if model_family == 'tslib':
-        upstream_name = str(model_cfg_runtime.get('tslib_model', model_cfg_runtime.get('name', 'DLinear')))
-        model_label = f"tslib_{upstream_name.lower()}"
-        model_display_name = f"TSLib/{upstream_name}"
-    else:
-        model_label = 'dual_tower'
-        model_display_name = 'dual_tower_cross_attention'
     seed = int(control_cfg.get('seed', 0))
     set_random_seed(seed)
 
@@ -638,24 +708,42 @@ def main():
             return
 
     print("=" * 60)
-    print("Forecasting 模型训练")
+    print("Dual-Tower 模型训练")
     print("=" * 60)
     print(f"配置: {config_path}")
-    print(f"模型: {model_display_name}")
+    print(f"模型: dual_tower_cross_attention")
     print(f"随机种子: {seed}")
     print(f"预测长度: {cfg['model']['pred_len']}")
     print(f"历史长度上限: {cfg['model']['context_max_len']}")
     print(f"数据模式: {cfg.get('dataset', {}).get('dataset_mode', 'event_query')}")
     print(f"Context backbone: {model_cfg_runtime.get('context_backbone', 'legacy')}")
     print(f"TimeMixer pred_len: {model_cfg_runtime.get('timemixer_pred_len', 0)}")
+    if str(model_cfg_runtime.get('context_backbone', '')).lower() == 'tfmixer_full':
+        print(
+            "TFMixer: "
+            f"npatch={model_cfg_runtime.get('tfmixer_npatch', 16)}, "
+            f"k={model_cfg_runtime.get('tfmixer_k', 8)}, "
+            f"layers={model_cfg_runtime.get('tfmixer_nlayer', 2)}, "
+            f"freqs={model_cfg_runtime.get('tfmixer_num_freqs', 32)}"
+        )
     print(f"Prediction mode: {model_cfg_runtime.get('prediction_mode', 'interaction_head')}")
     print(f"Query input mode: {model_cfg_runtime.get('query_input_mode', 'explicit_future')}")
     print(f"Query decoder mode: {model_cfg_runtime.get('query_decoder_mode', 'bias')}")
     print(f"Head mode: {model_cfg_runtime.get('head_mode', 'linear')}")
+    print(f"Device embedding: {bool(model_cfg_runtime.get('use_device_embedding', True))}")
+    print(
+        "Device embedding mode: "
+        f"{model_cfg_runtime.get('device_embedding_mode', 'learned')}"
+    )
+    print(
+        "TimeMixer shared device embedding: "
+        f"{bool(model_cfg_runtime.get('timemixer_share_device_embedding', False))}"
+    )
+    print(f"Time embedding: {bool(model_cfg_runtime.get('use_time_embedding', True))}")
     print()
 
     # 设置设备
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    device = resolve_training_device(cfg.get('train', {}))
     print(f"使用设备: {device}")
 
     # 创建数据模块
@@ -671,9 +759,24 @@ def main():
     print(f"验证集: {len(data_module.val_dataset)} 样本")
     print(f"测试集: {len(data_module.test_dataset)} 样本")
     if data_module.cfg.normalize_values:
-        print(f"数值标准化: enabled (mean={data_module.value_mean:.6f}, std={data_module.value_std:.6f})")
+        print(
+            f"数值标准化: enabled mode={data_module.cfg.value_normalization} "
+            f"(global mean={data_module.value_mean:.6f}, std={data_module.value_std:.6f})"
+        )
+        if data_module.uses_context_normalization:
+            print(
+                f"  context 归一化: min_events={data_module.cfg.context_norm_min_events}, "
+                f"std_floor={data_module.cfg.context_norm_std_floor_ratio} * global_std"
+            )
     if data_module.sensor_vocab is not None:
         cfg.setdefault('model', {})['num_sensors'] = len(data_module.sensor_vocab)
+        cfg['model']['semantic_device_names'] = [
+            name
+            for name, _ in sorted(
+                data_module.sensor_vocab.items(),
+                key=lambda item: item[1],
+            )
+        ]
         print(f"传感器数量: {len(data_module.sensor_vocab)}")
 
     # 创建模型
@@ -689,7 +792,6 @@ def main():
 
     # 统计参数数量
     num_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    adapter_settings = model.settings() if hasattr(model, 'settings') else None
     print(f"参数数量: {num_params:,}")
 
     # 优化器
@@ -712,9 +814,10 @@ def main():
         count_weight=loss_cfg.get('count_weight', 0.0),
         tte_weight=loss_cfg.get('tte_weight', 0.0),
         reg_weight=loss_cfg.get('reg_weight', 1.0),
-        regression_loss=loss_cfg.get('regression_loss', 'mae'),
         use_uncertainty=loss_cfg.get('use_uncertainty', False),
+        regression_type=loss_cfg.get('regression_type', 'mae'),
     ))
+    print(f"回归损失: {criterion.cfg.regression_type.upper()}")
 
     # 训练
     train_cfg = cfg.get('train', {})
@@ -740,9 +843,7 @@ def main():
     history_json_path = output_dir / "training_history.json"
     training_history = {
         'config': {
-            'model': model_label,
-            'model_family': model_family,
-            'adapter_settings': adapter_settings,
+            'model': 'dual_tower',
             'epochs': epochs,
             'seed': seed,
             'd_model': model_cfg_runtime.get('d_model', 64),
@@ -750,19 +851,61 @@ def main():
             'num_sensors': model_cfg_runtime.get('num_sensors', 16),
             'context_backbone': model_cfg_runtime.get('context_backbone', 'legacy'),
             'timemixer_pred_len': model_cfg_runtime.get('timemixer_pred_len', 0),
+            'timemixer_internal_normalization': model_cfg_runtime.get('timemixer_internal_normalization', True),
+            'sample_device_normalization': model_cfg_runtime.get('sample_device_normalization', False),
+            'last_strategy': model_cfg_runtime.get('last_strategy', 'none'),
+            'change_gate_probability': model_cfg_runtime.get('change_gate_probability', 0.5),
+            'change_threshold_train_sigma': cfg.get('query_config', {}).get('change_threshold_train_sigma', 0.25),
+            'change_loss_weight': cfg.get('loss', {}).get('binary_weight', 0.0),
+            'timemixer_denorm_mode': model_cfg_runtime.get(
+                'timemixer_denorm_mode', 'legacy'
+            ),
+            'tfmixer_num_freqs': int(model_cfg_runtime.get('tfmixer_num_freqs', 32)),
+            'tfmixer_npatch': int(model_cfg_runtime.get('tfmixer_npatch', 16)),
+            'tfmixer_te_dim': int(model_cfg_runtime.get('tfmixer_te_dim', 8)),
+            'tfmixer_nlayer': int(model_cfg_runtime.get('tfmixer_nlayer', 2)),
+            'tfmixer_tf_layer': int(model_cfg_runtime.get('tfmixer_tf_layer', 2)),
+            'tfmixer_k': int(model_cfg_runtime.get('tfmixer_k', 8)),
+            'tfmixer_time_scale_sec': float(model_cfg_runtime.get('tfmixer_time_scale_sec', 21600.0)),
+            'tfmixer_add_device_embedding': bool(model_cfg_runtime.get('tfmixer_add_device_embedding', True)),
+            'use_device_embedding': bool(model_cfg_runtime.get('use_device_embedding', True)),
+            'device_embedding_mode': model_cfg_runtime.get('device_embedding_mode', 'learned'),
+            'timemixer_share_device_embedding': bool(
+                model_cfg_runtime.get('timemixer_share_device_embedding', False)
+            ),
+            'semantic_device_embedding_path': model_cfg_runtime.get(
+                'semantic_device_embedding_path', ''
+            ),
+            'semantic_device_names': model_cfg_runtime.get('semantic_device_names'),
+            'use_time_embedding': bool(model_cfg_runtime.get('use_time_embedding', True)),
+            'time_feature_scale_mode': model_cfg_runtime.get(
+                'time_feature_scale_mode', 'all_tokens'
+            ),
             'prediction_mode': model_cfg_runtime.get('prediction_mode', 'interaction_head'),
             'query_input_mode': model_cfg_runtime.get('query_input_mode', 'explicit_future'),
             'interaction_mode': model_cfg_runtime.get('interaction_mode', 'cross_attention'),
             'head_mode': model_cfg_runtime.get('head_mode', 'linear'),
             'query_decoder_mode': model_cfg_runtime.get('query_decoder_mode', 'bias'),
             'query_decoder_delta_scale': float(model_cfg_runtime.get('query_decoder_delta_scale', 1.0)),
+            'metadata_attn_score_transform': model_cfg_runtime.get(
+                'metadata_attn_score_transform', 'softmax'
+            ),
+            'query_decoder_head_mode': model_cfg_runtime.get('query_decoder_head_mode', 'linear'),
+            'effective_flags': effective_model_flags(model),
             'lr': optimizer_cfg.get('lr', 0.001),
             'scheduler': scheduler_cfg.get('name', 'StepLR'),
             'warmup_epochs': int(scheduler_cfg.get('warmup_epochs', 0) or 0),
             'warmup_start_factor': float(scheduler_cfg.get('warmup_start_factor', 0.1)),
             'batch_size': cfg.get('dataset', {}).get('batch_size', 64),
             'validation_metric': 'RMSE',
+            'regression_loss': criterion.cfg.regression_type,
             'normalize_values': data_module.cfg.normalize_values,
+            'value_normalization': data_module.cfg.value_normalization,
+            'normalization_stats_csv': data_module.cfg.normalization_stats_csv,
+            'per_device_stats': {
+                name: {'mean': mean, 'std': std}
+                for name, (mean, std) in sorted(data_module.value_stats_by_sensor.items())
+            },
             'value_mean': data_module.value_mean,
             'value_std': data_module.value_std,
             'start_time': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
@@ -775,9 +918,6 @@ def main():
     with open(model_config_path, 'w') as f:
         json.dump({
             'seed': seed,
-            'model': model_label,
-            'model_family': model_family,
-            'adapter_settings': adapter_settings,
             'd_model': model_cfg_runtime.get('d_model', 64),
             'num_sensors': model_cfg_runtime.get('num_sensors', 16),
             'pred_len': model_cfg_runtime.get('pred_len', 288),
@@ -785,13 +925,49 @@ def main():
             'rff_dim': model_cfg_runtime.get('rff_dim', 16),
             'context_backbone': model_cfg_runtime.get('context_backbone', 'legacy'),
             'timemixer_pred_len': model_cfg_runtime.get('timemixer_pred_len', 0),
+            'timemixer_internal_normalization': model_cfg_runtime.get('timemixer_internal_normalization', True),
+            'sample_device_normalization': model_cfg_runtime.get('sample_device_normalization', False),
+            'last_strategy': model_cfg_runtime.get('last_strategy', 'none'),
+            'change_gate_probability': model_cfg_runtime.get('change_gate_probability', 0.5),
+            'change_threshold_train_sigma': cfg.get('query_config', {}).get('change_threshold_train_sigma', 0.25),
+            'change_loss_weight': cfg.get('loss', {}).get('binary_weight', 0.0),
+            'timemixer_denorm_mode': model_cfg_runtime.get(
+                'timemixer_denorm_mode', 'legacy'
+            ),
+            'tfmixer_num_freqs': int(model_cfg_runtime.get('tfmixer_num_freqs', 32)),
+            'tfmixer_npatch': int(model_cfg_runtime.get('tfmixer_npatch', 16)),
+            'tfmixer_te_dim': int(model_cfg_runtime.get('tfmixer_te_dim', 8)),
+            'tfmixer_nlayer': int(model_cfg_runtime.get('tfmixer_nlayer', 2)),
+            'tfmixer_tf_layer': int(model_cfg_runtime.get('tfmixer_tf_layer', 2)),
+            'tfmixer_k': int(model_cfg_runtime.get('tfmixer_k', 8)),
+            'tfmixer_time_scale_sec': float(model_cfg_runtime.get('tfmixer_time_scale_sec', 21600.0)),
+            'tfmixer_add_device_embedding': bool(model_cfg_runtime.get('tfmixer_add_device_embedding', True)),
+            'use_device_embedding': bool(model_cfg_runtime.get('use_device_embedding', True)),
+            'device_embedding_mode': model_cfg_runtime.get('device_embedding_mode', 'learned'),
+            'timemixer_share_device_embedding': bool(
+                model_cfg_runtime.get('timemixer_share_device_embedding', False)
+            ),
+            'semantic_device_embedding_path': model_cfg_runtime.get(
+                'semantic_device_embedding_path', ''
+            ),
+            'semantic_device_names': model_cfg_runtime.get('semantic_device_names'),
+            'use_time_embedding': bool(model_cfg_runtime.get('use_time_embedding', True)),
+            'time_feature_scale_mode': model_cfg_runtime.get(
+                'time_feature_scale_mode', 'all_tokens'
+            ),
             'prediction_mode': model_cfg_runtime.get('prediction_mode', 'interaction_head'),
             'query_input_mode': model_cfg_runtime.get('query_input_mode', 'explicit_future'),
             'interaction_mode': model_cfg_runtime.get('interaction_mode', 'cross_attention'),
             'head_mode': model_cfg_runtime.get('head_mode', 'linear'),
             'query_decoder_mode': model_cfg_runtime.get('query_decoder_mode', 'bias'),
             'query_decoder_delta_scale': float(model_cfg_runtime.get('query_decoder_delta_scale', 1.0)),
+            'metadata_attn_score_transform': model_cfg_runtime.get(
+                'metadata_attn_score_transform', 'softmax'
+            ),
+            'query_decoder_head_mode': model_cfg_runtime.get('query_decoder_head_mode', 'linear'),
+            'effective_flags': effective_model_flags(model),
             'total_params': num_params,
+            'regression_loss': criterion.cfg.regression_type,
             'scheduler': scheduler_cfg.get('name', 'StepLR'),
             'warmup_epochs': int(scheduler_cfg.get('warmup_epochs', 0) or 0),
             'warmup_start_factor': float(scheduler_cfg.get('warmup_start_factor', 0.1)),
@@ -812,26 +988,12 @@ def main():
         in_warmup = apply_epoch_warmup(optimizer, base_lrs, epoch, scheduler_cfg)
 
         # 训练
-        train_metrics = train_one_epoch(
-            model,
-            train_loader,
-            optimizer,
-            criterion,
-            device,
-            epoch,
-            max_batches=cfg.get("train", {}).get("max_train_batches"),
-        )
+        train_metrics = train_one_epoch(model, train_loader, optimizer, criterion, device, epoch)
         train_loss = train_metrics['loss']
         train_rmse = train_metrics['rmse']
 
         # 验证
-        val_metrics = evaluate(
-            model,
-            val_loader,
-            criterion,
-            device,
-            max_batches=cfg.get("train", {}).get("max_val_batches"),
-        )
+        val_metrics = evaluate(model, val_loader, criterion, device)
         val_loss = val_metrics['loss']
         val_rmse = val_metrics['rmse']
 
@@ -855,6 +1017,8 @@ def main():
             'epoch_time_sec': round(epoch_time, 2),
             'total_time_sec': round(total_time, 2),
         }
+        epoch_data.update({f"train_{k}": v for k, v in train_metrics.items() if k not in {"loss", "rmse"}})
+        epoch_data.update({f"val_{k}": v for k, v in val_metrics.items() if k not in {"loss", "rmse"}})
         training_history['epochs'].append(epoch_data)
 
         # 保存 CSV
@@ -912,35 +1076,38 @@ def main():
     history_csv_file.close()
 
     best_model_path = output_dir / 'checkpoints' / 'best_model.pt'
-    val_prediction_artifacts = save_best_model_split_artifacts(
-        model=model,
-        dataloader=val_loader,
-        device=device,
-        checkpoint_path=best_model_path,
-        output_dir=output_dir,
-        data_module=data_module,
-        prefix="best_model_val",
-        title=f"{model_display_name} Best Model on Validation",
-        max_batches=cfg.get("train", {}).get("max_artifact_batches"),
-    )
-    test_prediction_artifacts = save_best_model_split_artifacts(
-        model=model,
-        dataloader=test_loader,
-        device=device,
-        checkpoint_path=best_model_path,
-        output_dir=output_dir,
-        data_module=data_module,
-        prefix="best_model_test",
-        title=f"{model_display_name} Best Model on Test",
-        max_batches=cfg.get("train", {}).get("max_artifact_batches"),
-    )
+    skip_pred_artifacts = os.environ.get('SKIP_PRED_ARTIFACTS', '').strip() in {'1', 'true', 'True'}
+    if skip_pred_artifacts:
+        print("跳过 val/test 预测 CSV 导出（SKIP_PRED_ARTIFACTS=1，避免写满磁盘）")
+        val_prediction_artifacts = None
+        test_prediction_artifacts = None
+    else:
+        val_prediction_artifacts = save_best_model_split_artifacts(
+            model=model,
+            dataloader=val_loader,
+            device=device,
+            checkpoint_path=best_model_path,
+            output_dir=output_dir,
+            data_module=data_module,
+            prefix="best_model_val",
+            title="Dual-Tower Best Model on Validation",
+        )
+        test_prediction_artifacts = save_best_model_split_artifacts(
+            model=model,
+            dataloader=test_loader,
+            device=device,
+            checkpoint_path=best_model_path,
+            output_dir=output_dir,
+            data_module=data_module,
+            prefix="best_model_test",
+            title="Dual-Tower Best Model on Test",
+        )
 
     # 保存最终摘要
     actual_epochs = len(training_history['epochs'])
     early_stopped = early_stop and actual_epochs < epochs
     summary = {
-        'model': model_label,
-        'model_family': model_family,
+        'model': 'dual_tower',
         'seed': seed,
         'status': 'early_stopped' if early_stopped else 'completed',
         'early_stop': early_stop,
@@ -958,26 +1125,67 @@ def main():
         'best_epoch': best_epoch,
         'best_val_loss_epoch': best_val_loss_epoch,
         'validation_metric': 'RMSE',
+        'regression_loss': criterion.cfg.regression_type,
         'model_settings': {
-            'adapter': adapter_settings,
             'context_backbone': model_cfg_runtime.get('context_backbone', 'legacy'),
             'timemixer_pred_len': model_cfg_runtime.get('timemixer_pred_len', 0),
+            'timemixer_internal_normalization': model_cfg_runtime.get('timemixer_internal_normalization', True),
+            'sample_device_normalization': model_cfg_runtime.get('sample_device_normalization', False),
+            'last_strategy': model_cfg_runtime.get('last_strategy', 'none'),
+            'change_gate_probability': model_cfg_runtime.get('change_gate_probability', 0.5),
+            'change_threshold_train_sigma': cfg.get('query_config', {}).get('change_threshold_train_sigma', 0.25),
+            'change_loss_weight': cfg.get('loss', {}).get('binary_weight', 0.0),
+            'timemixer_denorm_mode': model_cfg_runtime.get(
+                'timemixer_denorm_mode', 'legacy'
+            ),
+            'use_device_embedding': bool(model_cfg_runtime.get('use_device_embedding', True)),
+            'device_embedding_mode': model_cfg_runtime.get('device_embedding_mode', 'learned'),
+            'timemixer_share_device_embedding': bool(
+                model_cfg_runtime.get('timemixer_share_device_embedding', False)
+            ),
+            'semantic_device_embedding_path': model_cfg_runtime.get(
+                'semantic_device_embedding_path', ''
+            ),
+            'use_time_embedding': bool(model_cfg_runtime.get('use_time_embedding', True)),
+            'time_feature_scale_mode': model_cfg_runtime.get(
+                'time_feature_scale_mode', 'all_tokens'
+            ),
             'prediction_mode': model_cfg_runtime.get('prediction_mode', 'interaction_head'),
             'query_input_mode': model_cfg_runtime.get('query_input_mode', 'explicit_future'),
             'interaction_mode': model_cfg_runtime.get('interaction_mode', 'cross_attention'),
             'head_mode': model_cfg_runtime.get('head_mode', 'linear'),
             'query_decoder_mode': model_cfg_runtime.get('query_decoder_mode', 'bias'),
             'query_decoder_delta_scale': float(model_cfg_runtime.get('query_decoder_delta_scale', 1.0)),
+            'metadata_attn_score_transform': model_cfg_runtime.get(
+                'metadata_attn_score_transform', 'softmax'
+            ),
+            'query_decoder_head_mode': model_cfg_runtime.get('query_decoder_head_mode', 'linear'),
+            'effective_flags': effective_model_flags(model),
+            'time_rff_trainable': bool(model_cfg_runtime.get('time_rff_trainable', False)),
+            'query_use_delta_embedding': bool(
+                model_cfg_runtime.get('query_use_delta_embedding', False)
+            ),
+            'query_self_attention_layers': int(
+                model_cfg_runtime.get('query_self_attention_layers', 0)
+            ),
+            'interaction_layers': int(model_cfg_runtime.get('interaction_layers', 1)),
+            'interaction_gated_residual': bool(
+                model_cfg_runtime.get('interaction_gated_residual', False)
+            ),
         },
         'normalization': {
             'enabled': data_module.cfg.normalize_values,
             'mode': data_module.cfg.value_normalization,
+            'stats_reference_csv': data_module.cfg.normalization_stats_csv,
+            'strict_source_stats': data_module.cfg.strict_source_stats,
             'value_mean': data_module.value_mean,
             'value_std': data_module.value_std,
             'per_device_stats': {
                 name: {'mean': mean, 'std': std}
                 for name, (mean, std) in sorted(data_module.value_stats_by_sensor.items())
             },
+            'context_norm_min_events': int(data_module.cfg.context_norm_min_events),
+            'context_norm_std_floor_ratio': float(data_module.cfg.context_norm_std_floor_ratio),
         },
         'output_files': {
             'history_csv': str(history_csv_path),
@@ -993,8 +1201,6 @@ def main():
             'rmse': val_prediction_artifacts['rmse'],
             'num_points': val_prediction_artifacts['num_points'],
         }
-        if 'normalized_metrics' in val_prediction_artifacts:
-            summary['val_normalized_metrics'] = val_prediction_artifacts['normalized_metrics']
         if 'per_target_metrics' in val_prediction_artifacts:
             summary['val_prediction_metrics']['per_target'] = val_prediction_artifacts['per_target_metrics']
         summary['output_files']['val_predictions_csv'] = val_prediction_artifacts['csv']
@@ -1004,8 +1210,6 @@ def main():
             'rmse': test_prediction_artifacts['rmse'],
             'num_points': test_prediction_artifacts['num_points'],
         }
-        if 'normalized_metrics' in test_prediction_artifacts:
-            summary['test_normalized_metrics'] = test_prediction_artifacts['normalized_metrics']
         if 'per_target_metrics' in test_prediction_artifacts:
             summary['test_prediction_metrics']['per_target'] = test_prediction_artifacts['per_target_metrics']
         summary['output_files']['test_predictions_csv'] = test_prediction_artifacts['csv']

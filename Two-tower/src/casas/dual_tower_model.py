@@ -3,10 +3,12 @@ Dual-Tower Model: Context Tower (History Encoder) + Query Tower (Spatiotemporal 
 使用共享时间编码器 + Cross-Attention 进行 context/query 交互
 """
 
+import math
 import sys
 import importlib
 import importlib.util
 import types
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -14,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Tuple
 
+from .tfmixer_backbone import EventTFMixerEncoder, TFMixerBackboneConfig
 from .time_features import TimeFeatureConfig, TimeFeatureEncoder
 
 
@@ -37,24 +40,59 @@ class DualTowerConfig:
     # RFF 参数
     rff_dim: int = 16          # RFF 输出维度
     rff_scale: float = 0.01    # RFF 频率尺度
+    time_feature_scale_mode: str = 'all_tokens'  # all_tokens | valid_tokens
     # Query MLP 参数
     query_mlp_layers: int = 2  # MLP 层数
     query_mlp_hidden: int = 64  # MLP 隐藏层维度
-    context_backbone: str = 'legacy'  # legacy | timemixer_full(src/model/timemixer.py) | tfmixer
+    context_backbone: str = 'legacy'  # legacy | timemixer_full | tfmixer_full
     timemixer_pred_len: int = 0  # 0 表示沿用 context_max_len，仅在 timemixer_full 下生效
+    timemixer_denorm_mode: str = 'legacy'  # legacy | inverse_affine
+    timemixer_internal_normalization: bool = True
+    sample_device_normalization: bool = False
+    last_strategy: str = "none"
+    change_gate_probability: float = 0.5
     tfmixer_num_freqs: int = 32
-    tfmixer_npatch: int = 24
-    tfmixer_num_queries: int = 8
-    tfmixer_layers: int = 2
+    tfmixer_npatch: int = 16
+    tfmixer_te_dim: int = 8
+    tfmixer_nlayer: int = 2
+    tfmixer_tf_layer: int = 2
+    tfmixer_k: int = 8
     tfmixer_time_scale_sec: float = 21600.0
-    tfmixer_ff_mult: int = 2
-    mtan_num_ref_points: int = 32
-    mtan_time_scale_sec: float = 21600.0
-    mtan_layers: int = 2
-    mtan_ff_mult: int = 2
+    tfmixer_add_device_embedding: bool = True
+    use_device_embedding: bool = True
+    device_embedding_mode: str = 'learned'  # learned | semantic
+    timemixer_share_device_embedding: bool = False
+    semantic_device_embedding_path: str = ''
+    semantic_device_names: Optional[list[str]] = None
+    use_time_embedding: bool = True
     use_role_embedding: bool = True
-    query_tower_mode: str = 'auto'  # auto | mlp | identity
+    query_tower_mode: str = 'auto'  # auto | mlp | identity | timemixer
     query_backbone: str = 'mlp'  # mlp | timemixer
+    # --- Stage 2 query-tower upgrades (document sec. 4.3) ---
+    time_rff_trainable: bool = False       # RFF frequencies become nn.Parameter
+    query_use_delta_embedding: bool = False  # bucketized log-spaced Δt=(t_q - anchor) embedding
+    query_delta_num_buckets: int = 16
+    query_delta_max_sec: float = 1800.0
+    query_self_attention_layers: int = 0   # self-attention among query tokens
+    # --- E3: 中层检索注入（导师建议「cross-attention 想做在中间层」）---
+    # 单向注入：query 流读 context，context 塔不读 query，保持 context 编码
+    # query-independent，「一次编码、任意 query 复用」的 dual-tower 性质不被破坏。
+    query_midlayer_injection: bool = False
+    # --- F1: 中层双向交互 ---
+    # True 时两塔逐层交错前向：共享一套 W_Q/W_K 打出 S [B,N,L]，
+    # c→q 用 S（掩码 context_mask），q→c 用 S^T（掩码 query_mask）。
+    # 只交换 TimeMixer scale-0；A_q 与 A_c 零初始化，out_proj 保持常规初始化
+    # （E3a 已证双零初始化会造成梯度死锁）。默认关闭，E3a 路径不变。
+    query_midlayer_bidirectional: bool = False
+    # --- F1o: 预测读出的来源塔 ---
+    # 'context'：沿用现状，prediction = context_tower.scale0_projection(decoded_hidden)，
+    #   query_vec 只经由注意力权重影响输出。
+    # 'query_additive'：额外加一路 query_tower_output_head(query_vec)，末层零初始化，
+    #   step-0 与 'context' 逐位相同，用于检验 query 表征是否含权重通道表达不了的信息。
+    query_output_tower: str = 'context'  # context | query_additive
+    # --- Stage 2/3 interaction upgrades (document sec. 4.4 / scheme B) ---
+    interaction_layers: int = 1            # stacked Q<-C cross-attention blocks
+    interaction_gated_residual: bool = False  # g=sigmoid(Wg[Q||Q~]); Q'=LN(Q+g*Q~)
     query_input_mode: str = 'explicit_future'  # explicit_future | horizon_sensor | horizon_only
     interaction_mode: str = 'cross_attention'  # cross_attention | context_broadcast
     prediction_mode: str = 'interaction_head'  # interaction_head | timemixer_direct | context_head
@@ -68,9 +106,17 @@ class DualTowerConfig:
     dual_tower_output_denorm: str | bool = False
     query_decoder_mode: str = 'bias'  # bias | scale_bias | temporal_weights | free_temporal_weights | query_temporal_weights_only | content_aware_temporal_weights | cross_attention_temporal | f0_attention_residual | base_attention_residual | f0_aux_attention_gated | f0_select_then_aggregate | select_then_aggregate_with_base | f0_aux_select_gated | f0_select_modulate | f0_slot_context_hypernetwork | semantic_slot_hypernetwork | room_masked_semantic_slot_hypernetwork | metadata_attention_hypernetwork
     query_decoder_delta_scale: float = 1.0
+    attention_key_source: str = 'auto'  # auto | metadata | metadata_value | context_hidden
     metadata_attn_use_value: bool = False
     metadata_attn_concat_query: bool = False
     metadata_attn_direct_score: bool = False
+    metadata_attn_score_transform: str = 'softmax'  # softmax | masked_zscore
+    # E2 分解阶梯开关：False 时去掉 L×L 序列维零初始化线性层，权重直接用归一化后的分数。
+    metadata_attn_use_seq_mixing: bool = True
+    # 仅在 use_seq_mixing=False 时生效：权重乘以 tanh(α)（α 零初始化），
+    # 保留零初始化冷启动性质，用于把「序列维混合」与「训练稳定性」分离。
+    metadata_attn_zero_init_gate: bool = False
+    query_decoder_head_mode: str = 'linear'  # linear | mlp
     ca_select_init_bias: float = 0.0  # additive bias added to sel scores before sigmoid (only for select_then_aggregate modes); +2 → sel≈0.88, -2 → sel≈0.12
     ca_select_modulation_alpha: float = 0.1  # initial alpha for centered selection modulation: delta * (1 + alpha * (sel - mean(sel)))
     slot_num: int = 16
@@ -93,11 +139,23 @@ def _load_src_timemixer_class():
     if _SRC_TIMEMIXER_CLASS is not None:
         return _SRC_TIMEMIXER_CLASS
 
-    project_root = Path(__file__).resolve().parents[3]
-    src_dir = project_root / 'src'
-    timemixer_path = src_dir / 'model' / 'timemixer.py'
-    if not timemixer_path.exists():
-        raise FileNotFoundError(f"TimeMixer backbone not found: {timemixer_path}")
+    # 依次尝试：原布局（parents[3]/src，服务器 B/C）→ 本仓库自带（parents[2]/src）。
+    candidate_roots = [
+        Path(__file__).resolve().parents[3],
+        Path(__file__).resolve().parents[2],
+    ]
+    src_dir = None
+    timemixer_path = None
+    for root in candidate_roots:
+        candidate = root / 'src' / 'model' / 'timemixer.py'
+        if candidate.exists():
+            src_dir = root / 'src'
+            timemixer_path = candidate
+            break
+    if timemixer_path is None:
+        raise FileNotFoundError(
+            f"TimeMixer backbone not found in: {[str(r / 'src' / 'model' / 'timemixer.py') for r in candidate_roots]}"
+        )
 
     # 让 `from config import ...` 与 `import model` 在 src/ 下可解析
     if str(src_dir) not in sys.path:
@@ -144,13 +202,19 @@ def _load_src_timemixer_class():
 
 
 def _infer_anchor_time(timestamps: torch.Tensor, key_padding_mask: Optional[torch.Tensor] = None) -> torch.Tensor:
-    timestamps = timestamps.float()
+    timestamps = timestamps.to(dtype=torch.float64)
     if key_padding_mask is not None:
         valid = ~key_padding_mask.bool()
         masked_ts = timestamps.masked_fill(~valid, float("-inf"))
         anchor_time = masked_ts.max(dim=1).values
         return torch.where(torch.isfinite(anchor_time), anchor_time, torch.zeros_like(anchor_time))
     return timestamps.max(dim=1).values
+
+
+def _age_seconds(anchor_time: torch.Tensor, timestamps: torch.Tensor) -> torch.Tensor:
+    anchor = anchor_time.to(device=timestamps.device, dtype=torch.float64).view(-1, 1)
+    ts = timestamps.to(dtype=torch.float64)
+    return (anchor - ts).clamp_min(0.0).to(dtype=torch.float32)
 
 
 def _resolve_attention_heads(d_model: int, requested_heads: int) -> int:
@@ -167,11 +231,19 @@ def _override_module_dropout(module: nn.Module, dropout: float) -> None:
             submodule.p = dropout
 
 
-def _resolve_query_tower_mode(mode: str, query_mlp_layers: int) -> str:
+def _resolve_query_tower_mode(
+    mode: str,
+    query_mlp_layers: int,
+    query_backbone: str = 'mlp',
+) -> str:
     resolved = str(mode or 'auto').lower()
+    backbone = str(query_backbone or 'mlp').lower()
     if resolved == 'auto':
-        resolved = 'identity' if query_mlp_layers <= 0 else 'mlp'
-    if resolved not in {'mlp', 'identity'}:
+        if backbone == 'timemixer':
+            resolved = 'timemixer'
+        else:
+            resolved = 'identity' if query_mlp_layers <= 0 else 'mlp'
+    if resolved not in {'mlp', 'identity', 'timemixer'}:
         raise ValueError(f'Unsupported query_tower_mode: {mode}')
     return resolved
 
@@ -205,9 +277,81 @@ def _resolve_head_mode(mode: str) -> str:
 
 def _resolve_prediction_mode(mode: str) -> str:
     resolved = str(mode or 'interaction_head').lower()
-    if resolved not in {'interaction_head', 'timemixer_direct', 'mtan_direct', 'context_head', 'query_decoder'}:
+    if resolved not in {'interaction_head', 'timemixer_direct', 'context_head', 'query_decoder'}:
         raise ValueError(f'Unsupported prediction_mode: {mode}')
     return resolved
+
+
+def _resolve_query_output_tower(tower: str) -> str:
+    resolved = str(tower or 'context').lower()
+    if resolved not in {'context', 'query_additive'}:
+        raise ValueError(f'Unsupported query_output_tower: {tower}')
+    return resolved
+
+
+def _resolve_attention_key_source(source: str, metadata_attn_use_value: bool) -> str:
+    resolved = str(source or 'auto').strip().lower()
+    aliases = {
+        'auto': 'auto',
+        'metadata': 'metadata',
+        'metadata_value': 'metadata_value',
+        'metadata+value': 'metadata_value',
+        'context_hidden': 'context_hidden',
+        'hidden': 'context_hidden',
+    }
+    if resolved not in aliases:
+        raise ValueError(
+            "attention_key_source must be one of "
+            "auto/metadata/metadata_value/context_hidden"
+        )
+    resolved = aliases[resolved]
+    if resolved == 'auto':
+        return 'metadata_value' if metadata_attn_use_value else 'metadata'
+    return resolved
+
+
+def _resolve_attention_score_transform(transform: str) -> str:
+    resolved = str(transform or 'softmax').strip().lower()
+    aliases = {
+        'softmax': 'softmax',
+        'masked_zscore': 'masked_zscore',
+        'zscore': 'masked_zscore',
+        'normalize': 'masked_zscore',
+        'normalization': 'masked_zscore',
+    }
+    if resolved not in aliases:
+        raise ValueError(
+            "metadata_attn_score_transform must be softmax or masked_zscore"
+        )
+    return aliases[resolved]
+
+
+def _masked_score_zscore(
+    scores: torch.Tensor,
+    context_mask: Optional[torch.Tensor],
+    affine_norm: nn.LayerNorm,
+) -> torch.Tensor:
+    """Normalize valid attention scores over context positions."""
+    if context_mask is None:
+        valid = torch.ones(
+            scores.size(0),
+            scores.size(-1),
+            dtype=torch.bool,
+            device=scores.device,
+        )
+    else:
+        valid = ~context_mask.bool()
+
+    valid_float = valid.to(dtype=scores.dtype).unsqueeze(1)
+    count = valid_float.sum(dim=-1, keepdim=True).clamp(min=1.0)
+    mean = (scores * valid_float).sum(dim=-1, keepdim=True) / count
+    centered = (scores - mean) * valid_float
+    variance = centered.square().sum(dim=-1, keepdim=True) / count
+    normalized = centered * torch.rsqrt(variance + affine_norm.eps)
+
+    if affine_norm.elementwise_affine:
+        normalized = normalized * affine_norm.weight + affine_norm.bias
+    return normalized.masked_fill(~valid.unsqueeze(1), 0.0)
 
 
 def _resolve_context_head_input(mode: str) -> str:
@@ -215,6 +359,12 @@ def _resolve_context_head_input(mode: str) -> str:
     if resolved not in {'context_hidden', 'context_vec'}:
         raise ValueError(f'Unsupported context_head_input: {mode}')
     return resolved
+
+
+def _decoder_context_len(cfg: DualTowerConfig) -> int:
+    if str(cfg.context_backbone).lower() == 'tfmixer_full':
+        return int(cfg.num_sensors)
+    return int(cfg.context_max_len)
 
 
 def _resolve_timemixer_pred_len(cfg: DualTowerConfig) -> int:
@@ -280,13 +430,101 @@ def _freeze_module(module: nn.Module) -> None:
 
 class SharedDeviceEmbedding(nn.Module):
     """共享设备嵌入 - 在两个 Tower 之间共享权重"""
-    def __init__(self, num_sensors: int, d_model: int):
+    def __init__(
+        self,
+        num_sensors: int,
+        d_model: int,
+        enabled: bool = True,
+        mode: str = 'learned',
+        semantic_embedding_path: str = '',
+        sensor_names: Optional[list[str]] = None,
+    ):
         super().__init__()
-        self.embedding = nn.Embedding(num_sensors, d_model)
+        self.num_embeddings = int(num_sensors)
+        self.enabled = bool(enabled)
+        self.mode = str(mode or 'learned').strip().lower()
+        if self.mode not in {'learned', 'semantic'}:
+            raise ValueError(
+                f"device_embedding_mode must be learned or semantic, got {mode!r}"
+            )
+
+        self.embedding = None
+        self.semantic_projection = None
+        self.semantic_norm = None
+        if self.mode == 'learned':
+            self.embedding = nn.Embedding(self.num_embeddings, d_model)
+            return
+
+        if not semantic_embedding_path:
+            raise ValueError(
+                "semantic_device_embedding_path is required when "
+                "device_embedding_mode='semantic'"
+            )
+        if sensor_names is None:
+            raise ValueError(
+                "semantic_device_names are required to align semantic vectors "
+                "with the dataset sensor vocabulary"
+            )
+        sensor_names = [str(name) for name in sensor_names]
+        if len(sensor_names) != self.num_embeddings:
+            raise ValueError(
+                f"Expected {self.num_embeddings} semantic_device_names, "
+                f"got {len(sensor_names)}"
+            )
+
+        archive_path = Path(semantic_embedding_path).expanduser().resolve()
+        if not archive_path.exists():
+            raise FileNotFoundError(f"Semantic device embedding file not found: {archive_path}")
+        with np.load(archive_path, allow_pickle=False) as archive:
+            if 'sensor_names' not in archive or 'embeddings' not in archive:
+                raise ValueError(
+                    f"{archive_path} must contain sensor_names and embeddings"
+                )
+            archive_names = [str(name) for name in archive['sensor_names'].tolist()]
+            archive_vectors = np.asarray(archive['embeddings'], dtype=np.float32)
+        if archive_vectors.ndim != 2 or archive_vectors.shape[0] != len(archive_names):
+            raise ValueError(
+                f"Invalid semantic embedding shape {archive_vectors.shape} for "
+                f"{len(archive_names)} sensor names"
+            )
+        if not np.isfinite(archive_vectors).all():
+            raise ValueError(f"Semantic embeddings contain non-finite values: {archive_path}")
+        if len(archive_names) != len(set(archive_names)):
+            raise ValueError(f"Semantic embedding file contains duplicate sensor names: {archive_path}")
+
+        archive_index = {name: idx for idx, name in enumerate(archive_names)}
+        missing = [name for name in sensor_names if name not in archive_index]
+        if missing:
+            raise ValueError(
+                f"Semantic embedding file is missing dataset sensors: {missing}"
+            )
+        aligned_vectors = archive_vectors[[archive_index[name] for name in sensor_names]]
+        self.register_buffer(
+            'semantic_embeddings',
+            torch.from_numpy(aligned_vectors.copy()),
+            persistent=True,
+        )
+        self.semantic_projection = nn.Linear(archive_vectors.shape[1], d_model, bias=False)
+        self.semantic_norm = nn.LayerNorm(d_model)
+
+    @property
+    def is_semantic(self) -> bool:
+        return self.mode == 'semantic'
 
     def forward(self, sensor_idx: torch.Tensor) -> torch.Tensor:
         """sensor_idx: [B, N]"""
-        return self.embedding(sensor_idx)
+        if self.mode == 'learned':
+            if self.embedding is None:
+                raise RuntimeError("Learned device embedding table is not initialized")
+            embedded = self.embedding(sensor_idx)
+        else:
+            if self.semantic_projection is None or self.semantic_norm is None:
+                raise RuntimeError("Semantic device embedding projection is not initialized")
+            raw = F.embedding(sensor_idx, self.semantic_embeddings)
+            embedded = self.semantic_norm(self.semantic_projection(raw))
+        if not self.enabled:
+            return torch.zeros_like(embedded)
+        return embedded
 
 
 class ValueProjection(nn.Module):
@@ -486,11 +724,31 @@ class PastDecomposableMixingBlock(nn.Module):
         self.gate_season = nn.Linear(d_model, d_model)
         self.gate_trend = nn.Linear(d_model, d_model)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def _downsample(self, x: torch.Tensor, valid: Optional[torch.Tensor]) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
+        """stride-2 下采样。valid 为 [B, L, 1] float（1=有效）时做 mask-aware 平均。"""
+        if valid is None:
+            pooled = F.avg_pool1d(x.permute(0, 2, 1), kernel_size=2, stride=2).permute(0, 2, 1)
+            return pooled, None
+        x_sum = F.avg_pool1d((x * valid).permute(0, 2, 1), kernel_size=2, stride=2) * 2
+        v_sum = F.avg_pool1d(valid.permute(0, 2, 1), kernel_size=2, stride=2) * 2
+        pooled = x_sum / v_sum.clamp(min=1.0)
+        pooled = pooled.masked_fill(v_sum.expand_as(pooled) == 0, 0.0)
+        return pooled.permute(0, 2, 1), (v_sum > 0).float().permute(0, 2, 1)
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        key_padding_mask: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
         """
         x: [B, L, D]
+        key_padding_mask: [B, L] True=padding
         """
         B, L, D = x.shape
+        valid = None
+        if key_padding_mask is not None:
+            valid = (~key_padding_mask.bool()).unsqueeze(-1).to(dtype=x.dtype)
+            x = x * valid
 
         # 1. 序列分解
         # x: [B, L, D] -> [B, D, L]
@@ -503,14 +761,10 @@ class PastDecomposableMixingBlock(nn.Module):
         # 原始序列 -> 2倍下采样 -> 4倍下采样
         scales = []
         x_curr = x
+        valid_curr = valid
         for i in range(3):  # 3个尺度
             if i > 0:
-                # 下采样: [B, L, D] -> [B, L//2^i, D]
-                x_curr = F.avg_pool1d(
-                    x_curr.permute(0, 2, 1),
-                    kernel_size=2,
-                    stride=2
-                ).permute(0, 2, 1)
+                x_curr, valid_curr = self._downsample(x_curr, valid_curr)
             scales.append(x_curr)
 
         # 3. 季节性混合 (Bottom-up)
@@ -550,19 +804,28 @@ class PastDecomposableMixingBlock(nn.Module):
             # 季节性和趋势分别与原始输入相加
             season_out = x + season_gate * season_mixed
             trend_out = x + trend_gate * trend_mixed
-            return season_out + trend_out
+            out = season_out + trend_out
         else:
             # 季节性和趋势混合
             mixed = season_gate * season_mixed + trend_gate * trend_mixed
-            return x + mixed
+            out = x + mixed
+        if valid is not None:
+            out = out * valid
+        return out
 
 
 class TimeMixerContextBackbone(nn.Module):
     """直接使用 TimeMixer 完整模型作为 context 编码 backbone。"""
 
-    def __init__(self, cfg: DualTowerConfig, time_encoder: TimeFeatureEncoder):
+    def __init__(
+        self,
+        cfg: DualTowerConfig,
+        device_embedding: SharedDeviceEmbedding,
+        time_encoder: TimeFeatureEncoder,
+    ):
         super().__init__()
         self.cfg = cfg
+        self.device_embedding = device_embedding
         self.time_encoder = time_encoder
         TimeMixerModel = _load_src_timemixer_class()
         # src/model/timemixer.py 接口:
@@ -576,6 +839,23 @@ class TimeMixerContextBackbone(nn.Module):
             seq_len=cfg.context_max_len,
             pred_len=self.timemixer_pred_len,
         )
+        denorm_mode = str(cfg.timemixer_denorm_mode or 'legacy').strip().lower()
+        if denorm_mode not in {'legacy', 'inverse_affine'}:
+            raise ValueError(
+                "timemixer_denorm_mode must be 'legacy' or 'inverse_affine'"
+            )
+        for normalize_layer in self.timemixer.normalize_layers:
+            normalize_layer.denorm_mode = denorm_mode
+            normalize_layer.enabled = bool(cfg.timemixer_internal_normalization)
+            if not normalize_layer.enabled:
+                normalize_layer.requires_grad_(False)
+        self.timemixer.use_device_embedding = bool(cfg.use_device_embedding)
+        self.use_shared_device_embedding = bool(
+            device_embedding.is_semantic or cfg.timemixer_share_device_embedding
+        )
+        if self.use_shared_device_embedding:
+            # External token embeddings replace TimeMixer's private ID table.
+            self.timemixer.device_embedding.requires_grad_(False)
         self.timemixer.dropout = cfg.dropout
         _override_module_dropout(self.timemixer, cfg.dropout)
 
@@ -604,6 +884,7 @@ class TimeMixerContextBackbone(nn.Module):
         timestamps: torch.Tensor,
         anchor_time: Optional[torch.Tensor] = None,
         key_padding_mask: Optional[torch.Tensor] = None,
+        encoder_block_hook=None,
     ) -> dict:
         x_enc, sensor_ids = self._build_timemixer_inputs(
             sensor_idx=sensor_idx,
@@ -623,10 +904,18 @@ class TimeMixerContextBackbone(nn.Module):
             'time_emb': time_emb,
             'time_mask': key_padding_mask,
         }
+        if self.use_shared_device_embedding and self.cfg.use_device_embedding:
+            shared_device_emb = self.device_embedding(sensor_ids)
+            timemixer_input['device_emb'] = shared_device_emb
+            # TimeMixer.forward 认的键是 sensor_embeddings；只传 device_emb
+            # 时会回退到内部 ID 表，语义向量进不了 context 塔（G1 会静默失效）。
+            timemixer_input['sensor_embeddings'] = shared_device_emb
         if self.cfg.timemixer_decoder_scales is not None:
             timemixer_input['decoder_scale_indices'] = self.cfg.timemixer_decoder_scales
         if self.cfg.timemixer_decoder_projection_order is not None:
             timemixer_input['decoder_projection_order'] = self.cfg.timemixer_decoder_projection_order
+        if encoder_block_hook is not None:
+            timemixer_input['encoder_block_hook'] = encoder_block_hook
         outputs = self.timemixer(timemixer_input)
         context_hidden = outputs['context_hidden']  # [B, L, D]
 
@@ -659,153 +948,87 @@ class TimeMixerContextBackbone(nn.Module):
         return self.timemixer.predict_layers[0].bias
 
 
-
-
 class TFMixerContextBackbone(nn.Module):
-    """TFMixer-style irregular context backbone with the existing query decoder API.
-
-    This adapter keeps the current event-token data pipeline intact while replacing
-    TimeMixer's context encoder with a time-frequency mixer: a learnable NUDFT-style
-    global branch plus query-based patch mixing over irregular context tokens.
-    """
+    """Use a TFMixer-style encoder as a device-token context backbone."""
 
     def __init__(
         self,
         cfg: DualTowerConfig,
-        time_encoder: TimeFeatureEncoder,
         device_embedding: SharedDeviceEmbedding,
     ):
         super().__init__()
         self.cfg = cfg
-        self.time_encoder = time_encoder
         self.device_embedding = device_embedding
-        self.value_proj = ValueProjection(1, cfg.d_model)
-
-        self.num_freqs = max(1, int(cfg.tfmixer_num_freqs))
-        self.npatch = max(1, int(cfg.tfmixer_npatch))
-        self.num_queries = max(1, int(cfg.tfmixer_num_queries))
-        self.time_scale_sec = max(float(cfg.tfmixer_time_scale_sec), 1.0)
-        heads = _resolve_attention_heads(cfg.d_model, cfg.attention_heads)
-        ff_mult = max(1, int(cfg.tfmixer_ff_mult))
-
-        self.freqs = nn.Parameter(torch.linspace(1.0, float(self.num_freqs), self.num_freqs))
-        self.spectrum_encoder = nn.Sequential(
-            nn.LayerNorm(self.num_freqs * 2),
-            nn.Linear(self.num_freqs * 2, self.num_freqs * 2),
-            nn.GELU(),
-            nn.Dropout(cfg.dropout),
-            nn.Linear(self.num_freqs * 2, self.num_freqs * 2),
-        )
-        self.freq_mlp = nn.Sequential(
-            nn.Linear(self.num_freqs * 2, cfg.d_model * 2),
-            nn.GELU(),
-            nn.Dropout(cfg.dropout),
-            nn.Linear(cfg.d_model * 2, cfg.d_model),
-            nn.LayerNorm(cfg.d_model),
-        )
-
-        self.query_patches = nn.Parameter(torch.randn(1, self.num_queries, cfg.d_model) * 0.02)
-        self.patch_pos = nn.Parameter(torch.randn(1, self.npatch, cfg.d_model) * 0.02)
-        self.patch_attn = nn.MultiheadAttention(
-            embed_dim=cfg.d_model,
-            num_heads=heads,
-            dropout=cfg.dropout,
-            batch_first=True,
-        )
-        self.patch_mixers = nn.ModuleList()
-        self.patch_norms = nn.ModuleList()
-        for _ in range(max(1, int(cfg.tfmixer_layers))):
-            self.patch_mixers.append(
-                nn.Sequential(
-                    nn.Linear(cfg.d_model, cfg.d_model * ff_mult),
-                    nn.GELU(),
-                    nn.Dropout(cfg.dropout),
-                    nn.Linear(cfg.d_model * ff_mult, cfg.d_model),
-                    nn.Dropout(cfg.dropout),
-                )
+        self.num_sensors = int(cfg.num_sensors)
+        self.time_scale_sec = float(cfg.tfmixer_time_scale_sec or 0.0)
+        self.add_device_embedding = bool(cfg.tfmixer_add_device_embedding)
+        self.encoder = EventTFMixerEncoder(
+            TFMixerBackboneConfig(
+                d_model=cfg.d_model,
+                num_sensors=self.num_sensors,
+                dropout=cfg.dropout,
+                num_freqs=int(cfg.tfmixer_num_freqs),
+                n_patch=int(cfg.tfmixer_npatch),
+                te_dim=int(cfg.tfmixer_te_dim),
+                n_layer=int(cfg.tfmixer_nlayer),
+                tf_layer=int(cfg.tfmixer_tf_layer),
+                k_tokens=int(cfg.tfmixer_k),
             )
-            self.patch_norms.append(nn.LayerNorm(cfg.d_model))
-
-        self.summary_mlp = nn.Sequential(
-            nn.LayerNorm(cfg.d_model * self.num_queries),
-            nn.Linear(cfg.d_model * self.num_queries, cfg.d_model * 2),
-            nn.GELU(),
-            nn.Dropout(cfg.dropout),
-            nn.Linear(cfg.d_model * 2, cfg.d_model),
         )
-        self.global_fuse = nn.Sequential(
-            nn.LayerNorm(cfg.d_model * 2),
-            nn.Linear(cfg.d_model * 2, cfg.d_model),
-            nn.GELU(),
-            nn.Dropout(cfg.dropout),
-            nn.Linear(cfg.d_model, cfg.d_model),
-        )
-        self.fusion_gate = nn.Linear(cfg.d_model * 2, cfg.d_model)
-        self.output_norm = nn.LayerNorm(cfg.d_model)
-        self.dropout = nn.Dropout(cfg.dropout)
 
-        self.projection_layer = nn.Linear(cfg.d_model, 1)
-        self.temporal_weight = nn.Linear(cfg.context_max_len, cfg.pred_len)
-
-    def _direct_prediction(self, context_hidden: torch.Tensor) -> torch.Tensor:
-        hidden = context_hidden.transpose(1, 2)
-        expected_len = self.temporal_weight.in_features
-        if hidden.size(-1) < expected_len:
-            hidden = F.pad(hidden, (0, expected_len - hidden.size(-1)), value=0.0)
-        elif hidden.size(-1) > expected_len:
-            hidden = hidden[..., -expected_len:]
-        pred_hidden = self.temporal_weight(hidden).transpose(1, 2)
-        return self.projection_layer(pred_hidden)
-
-    def _relative_time(
+    def _relative_time_mark(
         self,
         timestamps: torch.Tensor,
         anchor_time: Optional[torch.Tensor],
         key_padding_mask: Optional[torch.Tensor],
     ) -> torch.Tensor:
+        timestamps64 = timestamps.to(dtype=torch.float64)
         if anchor_time is None:
-            anchor_time = _infer_anchor_time(timestamps, key_padding_mask)
-        rel = (timestamps.float() - anchor_time.float().view(-1, 1)) / self.time_scale_sec
-        return rel.clamp(min=-16.0, max=1.0)
+            anchor_time = _infer_anchor_time(timestamps64, key_padding_mask)
+        anchor = anchor_time.to(device=timestamps.device, dtype=torch.float64).view(-1, 1)
+        rel = timestamps64 - anchor
+        if self.time_scale_sec > 0:
+            rel = rel / self.time_scale_sec
+        else:
+            if key_padding_mask is not None:
+                valid = ~key_padding_mask.bool()
+                rel_abs = rel.abs().masked_fill(~valid, 0.0)
+            else:
+                rel_abs = rel.abs()
+            rel = rel / rel_abs.amax(dim=1, keepdim=True).clamp(min=1.0)
+        if key_padding_mask is not None:
+            rel = rel.masked_fill(key_padding_mask.bool(), 0.0)
+        return rel.to(dtype=torch.float32).unsqueeze(-1)
 
-    def _frequency_summary(
+    def _build_sparse_inputs(
         self,
+        sensor_idx: torch.Tensor,
         values: torch.Tensor,
-        rel_time: torch.Tensor,
-        valid: torch.Tensor,
-    ) -> torch.Tensor:
-        x = values.float().squeeze(-1)
-        args = 6.283185307179586 * rel_time.unsqueeze(-1) * self.freqs.view(1, 1, -1)
-        valid_f = valid.float().unsqueeze(-1)
-        x = x.unsqueeze(-1) * valid_f
-        denom = valid_f.sum(dim=1).clamp_min(1.0)
-        real = (x * torch.cos(args)).sum(dim=1) / denom
-        imag = (x * -torch.sin(args)).sum(dim=1) / denom
-        spectrum = torch.cat([real, imag], dim=-1)
-        spectrum = self.spectrum_encoder(spectrum)
-        return self.freq_mlp(spectrum)
+        timestamps: torch.Tensor,
+        anchor_time: Optional[torch.Tensor],
+        key_padding_mask: Optional[torch.Tensor],
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        batch_size, seq_len = sensor_idx.shape
+        device = sensor_idx.device
+        dtype = values.dtype
+        if key_padding_mask is None:
+            valid = torch.ones(batch_size, seq_len, dtype=torch.bool, device=device)
+        else:
+            valid = ~key_padding_mask.bool()
 
-    def _patch_summary(self, hidden: torch.Tensor, valid: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        B, L, D = hidden.shape
-        patch_count = min(self.npatch, max(1, L))
-        patch_len = (L + patch_count - 1) // patch_count
-        padded_len = patch_count * patch_len
-        pad_len = padded_len - L
-        if pad_len > 0:
-            hidden = F.pad(hidden, (0, 0, 0, pad_len), value=0.0)
-            valid = F.pad(valid.float(), (0, pad_len), value=0.0).bool()
-        patch_hidden = hidden.view(B, patch_count, patch_len, D)
-        patch_valid = valid.view(B, patch_count, patch_len)
-        denom = patch_valid.float().sum(dim=2, keepdim=True).clamp_min(1.0)
-        patch_repr = (patch_hidden * patch_valid.unsqueeze(-1).float()).sum(dim=2) / denom
-        patch_mask = patch_valid.sum(dim=2) == 0
-        if patch_mask.any():
-            all_masked = patch_mask.all(dim=1)
-            if all_masked.any():
-                patch_mask = patch_mask.clone()
-                patch_mask[all_masked, 0] = False
-        patch_repr = patch_repr + self.patch_pos[:, :patch_count, :]
-        return patch_repr, patch_mask
+        safe_sensor = sensor_idx.long().clamp(min=0, max=self.num_sensors - 1)
+        x = values.new_zeros(batch_size, seq_len, self.num_sensors)
+        x_mask = values.new_zeros(batch_size, seq_len, self.num_sensors)
+        scatter_index = safe_sensor.unsqueeze(-1)
+        x.scatter_(2, scatter_index, values.float())
+        x_mask.scatter_(2, scatter_index, valid.to(dtype).unsqueeze(-1))
+        x = x * x_mask
+        x_mark = self._relative_time_mark(timestamps, anchor_time, key_padding_mask)
+
+        device_valid = x_mask.sum(dim=1) > 0
+        count = x_mask.sum(dim=1).clamp(min=1.0).unsqueeze(-1)
+        device_value = (x * x_mask).sum(dim=1).unsqueeze(-1) / count
+        return x, x_mark, x_mask, device_valid, device_value
 
     def forward(
         self,
@@ -815,225 +1038,36 @@ class TFMixerContextBackbone(nn.Module):
         anchor_time: Optional[torch.Tensor] = None,
         key_padding_mask: Optional[torch.Tensor] = None,
     ) -> dict:
-        if key_padding_mask is None:
-            invalid = torch.zeros(sensor_idx.shape, dtype=torch.bool, device=sensor_idx.device)
-        else:
-            invalid = key_padding_mask.bool()
-        valid = ~invalid
-
-        rel_time = self._relative_time(timestamps, anchor_time, invalid)
-        token_hidden = (
-            self.device_embedding(sensor_idx.long())
-            + self.value_proj(values.float())
-            + self.time_encoder(timestamps, anchor_time=anchor_time, key_padding_mask=invalid)
+        x, x_mark, x_mask, device_valid, device_value = self._build_sparse_inputs(
+            sensor_idx=sensor_idx,
+            values=values,
+            timestamps=timestamps,
+            anchor_time=anchor_time,
+            key_padding_mask=key_padding_mask,
         )
-        token_hidden = token_hidden.masked_fill(invalid.unsqueeze(-1), 0.0)
+        context_hidden = self.encoder(x=x, x_mark=x_mark, x_mask=x_mask)
+        batch_size = sensor_idx.size(0)
+        context_sensor = torch.arange(
+            self.num_sensors,
+            device=sensor_idx.device,
+            dtype=torch.long,
+        ).unsqueeze(0).expand(batch_size, -1)
+        context_mask = ~device_valid
+        if self.add_device_embedding:
+            context_hidden = context_hidden + self.device_embedding(context_sensor)
+        context_hidden = context_hidden.masked_fill(context_mask.unsqueeze(-1), 0.0)
 
-        freq_summary = self._frequency_summary(values, rel_time, valid)
-        patch_repr, patch_mask = self._patch_summary(token_hidden, valid)
-        query = self.query_patches.expand(sensor_idx.size(0), -1, -1)
-        patch_tokens, _ = self.patch_attn(
-            query=query,
-            key=patch_repr,
-            value=patch_repr,
-            key_padding_mask=patch_mask,
-            need_weights=False,
-        )
-        for mixer, norm in zip(self.patch_mixers, self.patch_norms):
-            patch_tokens = norm(patch_tokens + mixer(patch_tokens))
-        local_summary = self.summary_mlp(patch_tokens.reshape(sensor_idx.size(0), -1))
-        global_summary = self.global_fuse(torch.cat([local_summary, freq_summary], dim=-1))
-
-        global_tokens = global_summary.unsqueeze(1).expand_as(token_hidden)
-        gate = torch.sigmoid(self.fusion_gate(torch.cat([token_hidden, global_tokens], dim=-1)))
-        context_hidden = self.output_norm(token_hidden + gate * self.dropout(global_tokens))
-        context_hidden = context_hidden.masked_fill(invalid.unsqueeze(-1), 0.0)
-
-        denom = valid.float().sum(dim=1, keepdim=True).clamp_min(1.0)
-        context_vec = context_hidden.sum(dim=1) / denom
+        valid = (~context_mask).to(context_hidden.dtype).unsqueeze(-1)
+        context_vec = context_hidden.sum(dim=1) / valid.sum(dim=1).clamp(min=1.0)
         return {
             'context_hidden': context_hidden,
             'context_vec': context_vec,
-            'context_mask': invalid,
-            'timemixer_predicted_steps': self._direct_prediction(context_hidden),
+            'context_mask': context_mask,
+            'context_token_sensor': context_sensor,
+            'context_token_time': None,
+            'context_token_value': device_value,
         }
 
-    def denormalize_prediction(self, prediction: torch.Tensor) -> torch.Tensor:
-        return prediction
-
-    def scale0_projection(self, hidden: torch.Tensor) -> torch.Tensor:
-        return self.projection_layer(hidden)
-
-    def scale0_temporal_weight(self) -> torch.Tensor:
-        return self.temporal_weight.weight
-
-    def scale0_temporal_bias(self) -> Optional[torch.Tensor]:
-        return self.temporal_weight.bias
-
-
-
-class MTANContextBackbone(nn.Module):
-    """mTAN-style encoder/decoder for irregular query-time forecasting.
-
-    The encoder maps irregular observed events to learned reference-time states.
-    The direct decoder attends from each requested future query time to those states,
-    so predictions are aligned to `batch["query_time"]` instead of fixed slots.
-    """
-
-    def __init__(
-        self,
-        cfg: DualTowerConfig,
-        time_encoder: TimeFeatureEncoder,
-        device_embedding: SharedDeviceEmbedding,
-    ):
-        super().__init__()
-        self.cfg = cfg
-        self.time_encoder = time_encoder
-        self.device_embedding = device_embedding
-        self.value_proj = ValueProjection(1, cfg.d_model)
-        self.num_ref_points = max(1, int(cfg.mtan_num_ref_points))
-        self.time_scale_sec = max(float(cfg.mtan_time_scale_sec), 1.0)
-        heads = _resolve_attention_heads(cfg.d_model, cfg.attention_heads)
-        ff_dim = cfg.d_model * max(1, int(cfg.mtan_ff_mult))
-
-        ref_init = torch.linspace(0.0, 1.0, self.num_ref_points).view(1, self.num_ref_points)
-        self.ref_points = nn.Parameter(ref_init)
-        self.ref_token = nn.Parameter(torch.randn(1, self.num_ref_points, cfg.d_model) * 0.02)
-        self.input_norm = nn.LayerNorm(cfg.d_model)
-        self.obs_to_ref_attn = nn.MultiheadAttention(
-            embed_dim=cfg.d_model,
-            num_heads=heads,
-            dropout=cfg.dropout,
-            batch_first=True,
-        )
-        self.ref_layers = nn.ModuleList([
-            nn.TransformerEncoderLayer(
-                d_model=cfg.d_model,
-                nhead=heads,
-                dim_feedforward=ff_dim,
-                dropout=cfg.dropout,
-                activation='gelu',
-                batch_first=True,
-                norm_first=True,
-            )
-            for _ in range(max(1, int(cfg.mtan_layers)))
-        ])
-        self.query_attn = nn.MultiheadAttention(
-            embed_dim=cfg.d_model,
-            num_heads=heads,
-            dropout=cfg.dropout,
-            batch_first=True,
-        )
-        self.query_norm = nn.LayerNorm(cfg.d_model)
-        self.query_ff = nn.Sequential(
-            nn.Linear(cfg.d_model, ff_dim),
-            nn.GELU(),
-            nn.Dropout(cfg.dropout),
-            nn.Linear(ff_dim, cfg.d_model),
-            nn.Dropout(cfg.dropout),
-        )
-        self.query_ff_norm = nn.LayerNorm(cfg.d_model)
-        self.pred_head = nn.Sequential(
-            nn.LayerNorm(cfg.d_model),
-            nn.Linear(cfg.d_model, cfg.d_model),
-            nn.GELU(),
-            nn.Dropout(cfg.dropout),
-            nn.Linear(cfg.d_model, 1),
-        )
-        self.dropout = nn.Dropout(cfg.dropout)
-
-    def _reference_times(
-        self,
-        timestamps: torch.Tensor,
-        invalid: torch.Tensor,
-        anchor_time: torch.Tensor,
-    ) -> torch.Tensor:
-        valid = ~invalid.bool()
-        start_time = timestamps.float().masked_fill(~valid, float('inf')).min(dim=1).values
-        start_time = torch.where(torch.isfinite(start_time), start_time, anchor_time.float())
-        span = (anchor_time.float() - start_time).clamp_min(1.0)
-        ref_pos = self.ref_points.clamp(min=0.0, max=1.0).expand(anchor_time.size(0), -1)
-        return start_time.view(-1, 1) + span.view(-1, 1) * ref_pos
-
-    def forward(
-        self,
-        sensor_idx: torch.Tensor,
-        values: torch.Tensor,
-        timestamps: torch.Tensor,
-        anchor_time: Optional[torch.Tensor] = None,
-        key_padding_mask: Optional[torch.Tensor] = None,
-    ) -> dict:
-        if key_padding_mask is None:
-            invalid = torch.zeros(sensor_idx.shape, dtype=torch.bool, device=sensor_idx.device)
-        else:
-            invalid = key_padding_mask.bool()
-        if anchor_time is None:
-            anchor_time = _infer_anchor_time(timestamps, invalid)
-
-        obs_hidden = (
-            self.device_embedding(sensor_idx.long())
-            + self.value_proj(values.float())
-            + self.time_encoder(timestamps, anchor_time=anchor_time, key_padding_mask=invalid)
-        )
-        obs_hidden = self.input_norm(obs_hidden)
-        obs_hidden = obs_hidden.masked_fill(invalid.unsqueeze(-1), 0.0)
-
-        ref_time = self._reference_times(timestamps, invalid, anchor_time)
-        ref_query = self.time_encoder(ref_time, anchor_time=anchor_time) + self.ref_token
-        ref_hidden, _ = self.obs_to_ref_attn(
-            query=ref_query,
-            key=obs_hidden,
-            value=obs_hidden,
-            key_padding_mask=invalid,
-            need_weights=False,
-        )
-        ref_hidden = ref_query + self.dropout(ref_hidden)
-        for layer in self.ref_layers:
-            ref_hidden = layer(ref_hidden)
-
-        ref_mask = torch.zeros(
-            ref_hidden.shape[:2],
-            dtype=torch.bool,
-            device=ref_hidden.device,
-        )
-        context_vec = ref_hidden.mean(dim=1)
-        return {
-            'context_hidden': ref_hidden,
-            'context_vec': context_vec,
-            'context_mask': ref_mask,
-        }
-
-    def direct_predict(
-        self,
-        context_outputs: dict,
-        query_sensor: torch.Tensor,
-        query_time: torch.Tensor,
-        anchor_time: torch.Tensor,
-        query_padding_mask: Optional[torch.Tensor] = None,
-    ) -> torch.Tensor:
-        ref_hidden = context_outputs['context_hidden']
-        ref_mask = context_outputs.get('context_mask')
-        query_hidden = (
-            self.device_embedding(query_sensor.long())
-            + self.time_encoder(
-                query_time,
-                anchor_time=anchor_time,
-                key_padding_mask=query_padding_mask,
-            )
-        )
-        attended, _ = self.query_attn(
-            query=query_hidden,
-            key=ref_hidden,
-            value=ref_hidden,
-            key_padding_mask=ref_mask,
-            need_weights=False,
-        )
-        query_hidden = self.query_norm(query_hidden + self.dropout(attended))
-        query_hidden = self.query_ff_norm(query_hidden + self.query_ff(query_hidden))
-        prediction = self.pred_head(query_hidden)
-        if query_padding_mask is not None:
-            prediction = prediction.masked_fill(query_padding_mask.unsqueeze(-1), 0.0)
-        return prediction
 
 class ContextTower(nn.Module):
     """Context Tower - 历史编码器 (TimeMixer PDM)"""
@@ -1050,23 +1084,18 @@ class ContextTower(nn.Module):
         self.context_backbone = cfg.context_backbone
 
         if self.context_backbone == 'timemixer_full':
-            self.timemixer_backbone = TimeMixerContextBackbone(cfg, time_encoder)
+            self.timemixer_backbone = TimeMixerContextBackbone(
+                cfg,
+                device_embedding,
+                time_encoder,
+            )
             if cfg.context_pretrained_ckpt:
                 _load_context_state_dict(self, cfg.context_pretrained_ckpt)
             if cfg.freeze_context:
                 _freeze_module(self)
             return
-
-        if self.context_backbone == 'tfmixer':
-            self.tfmixer_backbone = TFMixerContextBackbone(cfg, time_encoder, device_embedding)
-            if cfg.context_pretrained_ckpt:
-                _load_context_state_dict(self, cfg.context_pretrained_ckpt)
-            if cfg.freeze_context:
-                _freeze_module(self)
-            return
-
-        if self.context_backbone == 'mtan':
-            self.mtan_backbone = MTANContextBackbone(cfg, time_encoder, device_embedding)
+        if self.context_backbone == 'tfmixer_full':
+            self.tfmixer_backbone = TFMixerContextBackbone(cfg, device_embedding)
             if cfg.context_pretrained_ckpt:
                 _load_context_state_dict(self, cfg.context_pretrained_ckpt)
             if cfg.freeze_context:
@@ -1112,7 +1141,8 @@ class ContextTower(nn.Module):
         values: torch.Tensor,
         timestamps: torch.Tensor,
         anchor_time: Optional[torch.Tensor] = None,
-        key_padding_mask: Optional[torch.Tensor] = None
+        key_padding_mask: Optional[torch.Tensor] = None,
+        encoder_block_hook=None,
     ) -> dict:
         """
         Args:
@@ -1120,6 +1150,7 @@ class ContextTower(nn.Module):
             values: [B, L, 1] 传感器值
             timestamps: [B, L] 时间戳 (秒)
             key_padding_mask: [B, L] 填充掩码
+            encoder_block_hook: 可选，PDM block 间的塔间交互回调（仅 timemixer_full）
 
         Returns:
             ctx_vector: [B, D] 上下文向量
@@ -1131,19 +1162,15 @@ class ContextTower(nn.Module):
                 timestamps=timestamps,
                 anchor_time=anchor_time,
                 key_padding_mask=key_padding_mask,
+                encoder_block_hook=encoder_block_hook,
             )
-
-        if self.context_backbone == 'tfmixer':
+        if encoder_block_hook is not None:
+            raise RuntimeError(
+                'encoder_block_hook 仅支持 context_backbone=timemixer_full，'
+                f'当前为 {self.context_backbone}。'
+            )
+        if self.context_backbone == 'tfmixer_full':
             return self.tfmixer_backbone(
-                sensor_idx=sensor_idx,
-                values=values,
-                timestamps=timestamps,
-                anchor_time=anchor_time,
-                key_padding_mask=key_padding_mask,
-            )
-
-        if self.context_backbone == 'mtan':
-            return self.mtan_backbone(
                 sensor_idx=sensor_idx,
                 values=values,
                 timestamps=timestamps,
@@ -1196,50 +1223,24 @@ class ContextTower(nn.Module):
             'context_mask': key_padding_mask,
         }
 
-    def mtan_direct_predict(
-        self,
-        context_outputs: dict,
-        query_sensor: torch.Tensor,
-        query_time: torch.Tensor,
-        anchor_time: torch.Tensor,
-        query_padding_mask: Optional[torch.Tensor] = None,
-    ) -> torch.Tensor:
-        if self.context_backbone != 'mtan':
-            raise RuntimeError("mtan_direct_predict requires context_backbone='mtan'.")
-        return self.mtan_backbone.direct_predict(
-            context_outputs=context_outputs,
-            query_sensor=query_sensor,
-            query_time=query_time,
-            anchor_time=anchor_time,
-            query_padding_mask=query_padding_mask,
-        )
-
     def denormalize_prediction(self, prediction: torch.Tensor) -> torch.Tensor:
-        if self.context_backbone == 'tfmixer':
-            return self.tfmixer_backbone.denormalize_prediction(prediction)
         if self.context_backbone != 'timemixer_full':
-            raise RuntimeError("Decoder denorm is only available with context_backbone='timemixer_full' or 'tfmixer'.")
+            raise RuntimeError("TimeMixer denorm is only available with context_backbone='timemixer_full'.")
         return self.timemixer_backbone.denormalize_prediction(prediction)
 
     def scale0_projection(self, hidden: torch.Tensor) -> torch.Tensor:
-        if self.context_backbone == 'tfmixer':
-            return self.tfmixer_backbone.scale0_projection(hidden)
         if self.context_backbone != 'timemixer_full':
-            raise RuntimeError("Decoder projection is only available with context_backbone='timemixer_full' or 'tfmixer'.")
+            raise RuntimeError("TimeMixer scale-0 projection is only available with context_backbone='timemixer_full'.")
         return self.timemixer_backbone.scale0_projection(hidden)
 
     def scale0_temporal_weight(self) -> torch.Tensor:
-        if self.context_backbone == 'tfmixer':
-            return self.tfmixer_backbone.scale0_temporal_weight()
         if self.context_backbone != 'timemixer_full':
-            raise RuntimeError("Decoder temporal weights are only available with context_backbone='timemixer_full' or 'tfmixer'.")
+            raise RuntimeError("TimeMixer scale-0 temporal weights are only available with context_backbone='timemixer_full'.")
         return self.timemixer_backbone.scale0_temporal_weight()
 
     def scale0_temporal_bias(self) -> Optional[torch.Tensor]:
-        if self.context_backbone == 'tfmixer':
-            return self.tfmixer_backbone.scale0_temporal_bias()
         if self.context_backbone != 'timemixer_full':
-            raise RuntimeError("Decoder temporal bias is only available with context_backbone='timemixer_full' or 'tfmixer'.")
+            raise RuntimeError("TimeMixer scale-0 temporal bias is only available with context_backbone='timemixer_full'.")
         return self.timemixer_backbone.scale0_temporal_bias()
 
 
@@ -1259,6 +1260,7 @@ class QueryTower(nn.Module):
         self.query_tower_mode = _resolve_query_tower_mode(
             cfg.query_tower_mode,
             cfg.query_mlp_layers,
+            getattr(cfg, 'query_backbone', 'mlp'),
         )
         if self.query_input_mode in {'horizon_sensor', 'horizon_only', 'explicit_future_horizon'}:
             self.horizon_embedding = nn.Embedding(max(1, cfg.pred_len), cfg.d_model)
@@ -1276,11 +1278,67 @@ class QueryTower(nn.Module):
                 for _ in range(num_blocks)
             ])
             self.output_norm = nn.LayerNorm(cfg.d_model)
+        elif self.query_tower_mode == 'timemixer':
+            # E1: 用 TimeMixer 风格的 PDM 块替换残差 MLP；输入仍是 E(d)+φ(t)。
+            num_blocks = max(1, cfg.query_mlp_layers)
+            self.query_blocks = nn.ModuleList([
+                PastDecomposableMixingBlock(
+                    d_model=cfg.d_model,
+                    moving_avg=cfg.moving_avg,
+                    channel_independence=cfg.channel_independence,
+                )
+                for _ in range(num_blocks)
+            ])
+            self.output_norm = nn.LayerNorm(cfg.d_model)
         else:
             self.query_blocks = nn.ModuleList()
             self.output_norm = None
 
-    def forward(
+        # Δt (query horizon) bucket embedding: log-spaced buckets over (0, query_delta_max_sec]
+        if bool(cfg.query_use_delta_embedding):
+            num_buckets = max(2, int(cfg.query_delta_num_buckets))
+            max_sec = max(1.0, float(cfg.query_delta_max_sec))
+            boundaries = torch.expm1(
+                torch.linspace(0.0, math.log1p(max_sec), num_buckets)
+            )[1:-1]
+            self.register_buffer('delta_bucket_boundaries', boundaries)
+            self.delta_embedding = nn.Embedding(num_buckets, cfg.d_model)
+            nn.init.normal_(self.delta_embedding.weight, mean=0.0, std=0.02)
+        else:
+            self.delta_bucket_boundaries = None
+            self.delta_embedding = None
+
+        # E3: 每个 query block 之后插一层中层检索注入（读 context 最终层 H）
+        if bool(getattr(cfg, 'query_midlayer_injection', False)):
+            if self.query_tower_mode not in {'mlp', 'timemixer'}:
+                raise ValueError(
+                    'query_midlayer_injection 需要 query_tower_mode 为 mlp 或 timemixer，'
+                    f'当前为 {self.query_tower_mode!r}'
+                )
+            self.midlayer_injections = nn.ModuleList([
+                MidLayerRetrievalInjection(
+                    d_model=cfg.d_model,
+                    context_len=cfg.context_max_len,
+                    delta_scale=cfg.query_decoder_delta_scale,
+                )
+                for _ in range(len(self.query_blocks))
+            ])
+        else:
+            self.midlayer_injections = None
+
+        # Self-attention among query tokens (document sec. 4.3)
+        num_sa_layers = max(0, int(cfg.query_self_attention_layers))
+        self.self_attention_blocks = nn.ModuleList([
+            QuerySelfAttentionBlock(
+                d_model=cfg.d_model,
+                num_heads=cfg.attention_heads,
+                hidden_dim=cfg.query_mlp_hidden,
+                dropout=cfg.dropout,
+            )
+            for _ in range(num_sa_layers)
+        ])
+
+    def embed_queries(
         self,
         sensor_idx: torch.Tensor,
         query_times: torch.Tensor,
@@ -1288,13 +1346,10 @@ class QueryTower(nn.Module):
         query_padding_mask: Optional[torch.Tensor] = None,
         role_emb: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
-        """
-        Args:
-            sensor_idx: [B, N] 目标设备索引
-            query_times: [B, N] 目标时间戳 (秒)
+        """设备 + 时间（+ 可选 Δt / role）嵌入，不含任何 PDM/MLP block。
 
-        Returns:
-            query_vec: [B, N, D] 查询向量
+        F1 交错前向在 context 塔开跑之前就要拿到 query 初值，故把这段从
+        forward 里拆出来。数值路径与原先 forward 前半段完全相同。
         """
         B, N = sensor_idx.shape
 
@@ -1328,21 +1383,215 @@ class QueryTower(nn.Module):
                 query_vec = device_emb + horizon_emb
             else:
                 query_vec = horizon_emb
+        if self.delta_embedding is not None and anchor_time is not None:
+            anchor64 = anchor_time.to(device=query_times.device, dtype=torch.float64)
+            if anchor64.dim() == 0:
+                anchor64 = anchor64.unsqueeze(0)
+            delta_sec = (query_times.to(torch.float64) - anchor64.view(-1, 1)).clamp(min=0.0)
+            buckets = torch.bucketize(
+                delta_sec.to(torch.float32).contiguous(),
+                self.delta_bucket_boundaries,
+            )
+            buckets = buckets.clamp(max=self.delta_embedding.num_embeddings - 1)
+            query_vec = query_vec + self.delta_embedding(buckets)
         if role_emb is not None:
             query_vec = query_vec + role_emb
+        return query_vec
+
+    def apply_block(
+        self,
+        idx: int,
+        query_vec: torch.Tensor,
+        query_padding_mask: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        """跑第 idx 个 query block，不含中层注入。F1 交错前向前进一步用。"""
+        block = self.query_blocks[idx]
         if self.query_tower_mode == 'mlp':
-            for block in self.query_blocks:
-                query_vec = block(query_vec)
+            return block(query_vec)
+        if self.query_tower_mode == 'timemixer':
+            return block(query_vec, key_padding_mask=query_padding_mask)
+        raise RuntimeError(
+            f'apply_block 仅支持 mlp/timemixer query 塔，当前为 {self.query_tower_mode!r}'
+        )
+
+    def finalize_queries(
+        self,
+        query_vec: torch.Tensor,
+        query_padding_mask: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        if self.output_norm is not None:
             query_vec = self.output_norm(query_vec)
+        for sa_block in self.self_attention_blocks:
+            query_vec = sa_block(query_vec, query_padding_mask=query_padding_mask)
         if query_padding_mask is not None:
             query_vec = query_vec.masked_fill(query_padding_mask.unsqueeze(-1), 0.0)
-
         return query_vec
+
+    def forward(
+        self,
+        sensor_idx: torch.Tensor,
+        query_times: torch.Tensor,
+        anchor_time: Optional[torch.Tensor] = None,
+        query_padding_mask: Optional[torch.Tensor] = None,
+        role_emb: Optional[torch.Tensor] = None,
+        context_hidden: Optional[torch.Tensor] = None,
+        context_mask: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        """
+        Args:
+            sensor_idx: [B, N] 目标设备索引
+            query_times: [B, N] 目标时间戳 (秒)
+            context_hidden: [B, L, D] 仅 E3 中层注入需要；其余模式忽略
+
+        Returns:
+            query_vec: [B, N, D] 查询向量
+        """
+        query_vec = self.embed_queries(
+            sensor_idx,
+            query_times,
+            anchor_time=anchor_time,
+            query_padding_mask=query_padding_mask,
+            role_emb=role_emb,
+        )
+        if self.midlayer_injections is not None and context_hidden is None:
+            raise RuntimeError(
+                'query_midlayer_injection 已启用，但 QueryTower 未收到 context_hidden。'
+            )
+        if self.query_tower_mode in {'mlp', 'timemixer'}:
+            for idx in range(len(self.query_blocks)):
+                query_vec = self.apply_block(idx, query_vec, query_padding_mask)
+                if self.midlayer_injections is not None:
+                    query_vec = self.midlayer_injections[idx](
+                        query_vec, context_hidden, context_mask, query_padding_mask
+                    )
+        return self.finalize_queries(query_vec, query_padding_mask)
+
+
+class MidLayerRetrievalInjection(nn.Module):
+    """E3：在 Query 塔层间注入检索信号，使用 MAHV 原语而非标准 softmax cross-attention。
+
+    §7.2 的归因显示 MAHV 相对标准 CA 的优势来自三个机制：masked z-score 可负权
+    (+0.048)、序列维再混合 (+0.027)、零初始化冷启动 (+0.017)。若中层注入直接用
+    softmax MHA，等于把 M2 的原语搬到中间层，「交互位置」与「检索原语」两个因素
+    混在一起，跑出的空结果无法归因。此处保留三机制，使 E3 相对 E1 的唯一变量
+    是**交互位置**。
+
+    Key/Value 均取自 context_hidden：§7.2 已证元信息 Key 与内容 Key 差 0.0008
+    （噪声内），用内容可让本模块自包含，无需把 context 元信息透传进 Query 塔。
+
+    零初始化：仅由 seq_mixing 的零权重提供，**不再叠加零初始化标量门**。二者同时
+    为零会使梯度互相归零——$\\partial L/\\partial A \\propto \\tanh(g)=0$ 且
+    $\\partial L/\\partial g \\propto P(W H)=0$——模块将永久静默。当前形式下
+    输出对 $A$ 是线性的，step-0 等价于纯 Query 塔且梯度非零。
+    """
+
+    def __init__(
+        self,
+        d_model: int,
+        context_len: int,
+        delta_scale: float,
+    ):
+        super().__init__()
+        self.q_proj = nn.Linear(d_model, d_model, bias=False)
+        self.k_proj = nn.Linear(d_model, d_model, bias=False)
+        self.score_norm = nn.LayerNorm(context_len)
+        # 只有 seq_mixing 零初始化。out_proj 必须保持常规初始化，否则
+        # ∂L/∂A ∝ out_proj = 0 与 ∂L/∂out_proj ∝ W·H = 0 同时成立，模块永久静默。
+        self.seq_mixing = nn.Linear(context_len, context_len, bias=False)
+        nn.init.zeros_(self.seq_mixing.weight)
+        self.out_proj = nn.Linear(d_model, d_model, bias=False)
+        self.delta_scale = float(delta_scale)
+
+    def forward(
+        self,
+        query_hidden: torch.Tensor,
+        context_hidden: torch.Tensor,
+        context_mask: Optional[torch.Tensor] = None,
+        query_padding_mask: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        q = self.q_proj(query_hidden)
+        k = self.k_proj(context_hidden)
+        scores = torch.einsum('bnd,bld->bnl', q, k) / (q.size(-1) ** 0.5)
+        z = _masked_score_zscore(scores, context_mask, self.score_norm)
+        weight = self.delta_scale * self.seq_mixing(z)
+        retrieved = torch.einsum('bnl,bld->bnd', weight, context_hidden)
+        out = query_hidden + self.out_proj(retrieved)
+        if query_padding_mask is not None:
+            out = out.masked_fill(query_padding_mask.unsqueeze(-1), 0.0)
+        return out
+
+
+class BidirectionalMidLayerInjection(nn.Module):
+    """F1：共享打分矩阵的中层双向注入。
+
+    一套 W_Q / W_K 打出 S [B, N, L]：
+      c→q:  weight_q = λ A_q zscore_over_L(S)，掩码用 context_mask
+      q→c:  weight_c = λ A_c zscore_over_N(S^T)，掩码用 query_mask
+
+    A_q、A_c 零初始化，两个 out_proj 保持常规初始化——E3a 已证若 out_proj
+    也置零，∂L/∂A 与 ∂L/∂out_proj 互相归零，模块永久静默。
+    只交换 TimeMixer scale-0；粗尺度不参与。
+    """
+
+    def __init__(
+        self,
+        d_model: int,
+        context_len: int,
+        query_len: int,
+        delta_scale: float,
+    ):
+        super().__init__()
+        self.q_proj = nn.Linear(d_model, d_model, bias=False)
+        self.k_proj = nn.Linear(d_model, d_model, bias=False)
+        self.score_norm_q = nn.LayerNorm(context_len)
+        self.score_norm_c = nn.LayerNorm(query_len)
+        self.seq_mixing_q = nn.Linear(context_len, context_len, bias=False)
+        self.seq_mixing_c = nn.Linear(query_len, query_len, bias=False)
+        nn.init.zeros_(self.seq_mixing_q.weight)
+        nn.init.zeros_(self.seq_mixing_c.weight)
+        self.out_proj_q = nn.Linear(d_model, d_model, bias=False)
+        self.out_proj_c = nn.Linear(d_model, d_model, bias=False)
+        self.delta_scale = float(delta_scale)
+
+    def forward(
+        self,
+        query_hidden: torch.Tensor,
+        context_hidden: torch.Tensor,
+        context_mask: Optional[torch.Tensor] = None,
+        query_padding_mask: Optional[torch.Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        q = self.q_proj(query_hidden)
+        k = self.k_proj(context_hidden)
+        scores = torch.einsum('bnd,bld->bnl', q, k) / (q.size(-1) ** 0.5)
+
+        z_q = _masked_score_zscore(scores, context_mask, self.score_norm_q)
+        weight_q = self.delta_scale * self.seq_mixing_q(z_q)
+        retrieved_q = torch.einsum('bnl,bld->bnd', weight_q, context_hidden)
+        query_out = query_hidden + self.out_proj_q(retrieved_q)
+
+        scores_t = scores.transpose(1, 2)
+        z_c = _masked_score_zscore(scores_t, query_padding_mask, self.score_norm_c)
+        weight_c = self.delta_scale * self.seq_mixing_c(z_c)
+        retrieved_c = torch.einsum('bln,bnd->bld', weight_c, query_hidden)
+        context_out = context_hidden + self.out_proj_c(retrieved_c)
+
+        if query_padding_mask is not None:
+            query_out = query_out.masked_fill(query_padding_mask.unsqueeze(-1), 0.0)
+        if context_mask is not None:
+            context_out = context_out.masked_fill(context_mask.unsqueeze(-1), 0.0)
+        return query_out, context_out
 
 
 class CrossAttentionInteraction(nn.Module):
     """Cross-attention 交互：query attend 到 context hidden。"""
-    def __init__(self, d_model: int, num_heads: int, hidden_dim: int, dropout: float):
+    def __init__(
+        self,
+        d_model: int,
+        num_heads: int,
+        hidden_dim: int,
+        dropout: float,
+        gated_residual: bool = False,
+    ):
         super().__init__()
         resolved_heads = _resolve_attention_heads(d_model, num_heads)
         self.query_norm = nn.LayerNorm(d_model)
@@ -1358,6 +1607,13 @@ class CrossAttentionInteraction(nn.Module):
         nn.init.normal_(self.attn.out_proj.weight, mean=0.0, std=1e-3)
         nn.init.zeros_(self.attn.out_proj.bias)
         self.dropout = nn.Dropout(dropout)
+        self.gated_residual = bool(gated_residual)
+        if self.gated_residual:
+            # Document sec. 4.4: g = sigmoid(Wg [Q || Q~] + bg); Q' = LN(Q + g * Q~)
+            self.gate_proj = nn.Linear(2 * d_model, d_model)
+            nn.init.zeros_(self.gate_proj.bias)
+        else:
+            self.gate_proj = None
         self.ffn_block = ResidualFeedForwardBlock(d_model, hidden_dim, dropout)
         self.output_norm = nn.LayerNorm(d_model)
 
@@ -1375,9 +1631,61 @@ class CrossAttentionInteraction(nn.Module):
             key_padding_mask=context_mask,
             need_weights=False,
         )
-        hidden = query_tokens + self.dropout(attn_out)
+        if self.gate_proj is not None:
+            gate = torch.sigmoid(
+                self.gate_proj(torch.cat([query_tokens, attn_out], dim=-1))
+            )
+            hidden = query_tokens + self.dropout(gate * attn_out)
+        else:
+            hidden = query_tokens + self.dropout(attn_out)
         hidden = self.ffn_block(hidden)
         hidden = self.output_norm(hidden)
+        if query_padding_mask is not None:
+            hidden = hidden.masked_fill(query_padding_mask.unsqueeze(-1), 0.0)
+        return hidden
+
+
+class QuerySelfAttentionBlock(nn.Module):
+    """Query token 间的 self-attention（文档 4.3：建模 horizon/设备间一致性）。"""
+
+    def __init__(self, d_model: int, num_heads: int, hidden_dim: int, dropout: float):
+        super().__init__()
+        resolved_heads = _resolve_attention_heads(d_model, num_heads)
+        self.norm = nn.LayerNorm(d_model)
+        self.attn = nn.MultiheadAttention(
+            embed_dim=d_model,
+            num_heads=resolved_heads,
+            dropout=dropout,
+            batch_first=True,
+        )
+        nn.init.normal_(self.attn.out_proj.weight, mean=0.0, std=1e-3)
+        nn.init.zeros_(self.attn.out_proj.bias)
+        self.dropout = nn.Dropout(dropout)
+        self.ffn_block = ResidualFeedForwardBlock(d_model, hidden_dim, dropout)
+
+    def forward(
+        self,
+        query_tokens: torch.Tensor,
+        query_padding_mask: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        normed = self.norm(query_tokens)
+        key_mask = None
+        if query_padding_mask is not None:
+            key_mask = query_padding_mask.bool()
+            # MultiheadAttention cannot consume a row whose every key is masked.
+            no_valid = key_mask.all(dim=1)
+            if no_valid.any():
+                key_mask = key_mask.clone()
+                key_mask[no_valid, 0] = False
+        attn_out, _ = self.attn(
+            query=normed,
+            key=normed,
+            value=normed,
+            key_padding_mask=key_mask,
+            need_weights=False,
+        )
+        hidden = query_tokens + self.dropout(attn_out)
+        hidden = self.ffn_block(hidden)
         if query_padding_mask is not None:
             hidden = hidden.masked_fill(query_padding_mask.unsqueeze(-1), 0.0)
         return hidden
@@ -1461,7 +1769,11 @@ class DualTowerModel(nn.Module):
         # 共享设备嵌入
         self.device_embedding = SharedDeviceEmbedding(
             num_sensors=cfg.num_sensors,
-            d_model=cfg.d_model
+            d_model=cfg.d_model,
+            enabled=cfg.use_device_embedding,
+            mode=cfg.device_embedding_mode,
+            semantic_embedding_path=cfg.semantic_device_embedding_path,
+            sensor_names=cfg.semantic_device_names,
         )
 
         # 共享时间编码器：context/query 统一使用同一套时间语义。
@@ -1470,7 +1782,10 @@ class DualTowerModel(nn.Module):
                 d_model=cfg.d_model,
                 rff_dim=cfg.rff_dim,
                 rff_scale=cfg.rff_scale,
+                trainable_rff=cfg.time_rff_trainable,
+                scale_mode=cfg.time_feature_scale_mode,
                 mlp_hidden_dim=max(cfg.d_model, cfg.query_mlp_hidden),
+                enabled=cfg.use_time_embedding,
             )
         )
 
@@ -1478,6 +1793,41 @@ class DualTowerModel(nn.Module):
         self.context_tower = ContextTower(cfg, self.device_embedding, self.time_encoder)
         self.query_tower = QueryTower(cfg, self.device_embedding, self.time_encoder)
         self.prediction_mode = _resolve_prediction_mode(cfg.prediction_mode)
+        self.query_output_tower = _resolve_query_output_tower(cfg.query_output_tower)
+        self.query_midlayer_bidirectional = bool(cfg.query_midlayer_bidirectional)
+        if self.query_midlayer_bidirectional:
+            if not bool(cfg.query_midlayer_injection):
+                raise ValueError(
+                    'query_midlayer_bidirectional 需要 query_midlayer_injection=True'
+                )
+            if self.query_tower.query_tower_mode not in {'mlp', 'timemixer'}:
+                raise ValueError(
+                    'query_midlayer_bidirectional 需要 query_tower_mode 为 mlp 或 timemixer，'
+                    f'当前为 {self.query_tower.query_tower_mode!r}'
+                )
+            n_query = len(self.query_tower.query_blocks)
+            n_ctx = int(cfg.context_layers)
+            if n_query != n_ctx:
+                raise ValueError(
+                    'query_midlayer_bidirectional 要求两塔层数相等，'
+                    f'query={n_query} context={n_ctx}'
+                )
+            if bool(cfg.freeze_context):
+                raise ValueError(
+                    'query_midlayer_bidirectional 不能与 freeze_context 同时开启：'
+                    '交错前向的 hook 在 context 塔内部，no_grad 会切断 query 侧梯度。'
+                )
+            self.bidirectional_injections = nn.ModuleList([
+                BidirectionalMidLayerInjection(
+                    d_model=cfg.d_model,
+                    context_len=cfg.context_max_len,
+                    query_len=cfg.pred_len,
+                    delta_scale=cfg.query_decoder_delta_scale,
+                )
+                for _ in range(n_query)
+            ])
+        else:
+            self.bidirectional_injections = None
         self.context_head_input = _resolve_context_head_input(cfg.context_head_input)
         self.use_role_embedding = bool(cfg.use_role_embedding)
         self.interaction_mode = _resolve_interaction_mode(cfg.interaction_mode)
@@ -1496,13 +1846,28 @@ class DualTowerModel(nn.Module):
                 num_heads=cfg.attention_heads,
                 hidden_dim=cfg.query_mlp_hidden,
                 dropout=cfg.dropout,
+                gated_residual=cfg.interaction_gated_residual,
             )
+            # Scheme B (document sec. 5): extra stacked Q<-C blocks all reading
+            # the same encoded context memory. Empty when interaction_layers==1,
+            # which keeps old checkpoints loadable.
+            self.extra_interaction_layers = nn.ModuleList([
+                CrossAttentionInteraction(
+                    d_model=cfg.d_model,
+                    num_heads=cfg.attention_heads,
+                    hidden_dim=cfg.query_mlp_hidden,
+                    dropout=cfg.dropout,
+                    gated_residual=cfg.interaction_gated_residual,
+                )
+                for _ in range(max(1, int(cfg.interaction_layers)) - 1)
+            ])
         else:
             self.interaction_layer = ContextBroadcastInteraction(
                 d_model=cfg.d_model,
                 hidden_dim=cfg.query_mlp_hidden,
                 dropout=cfg.dropout,
             )
+            self.extra_interaction_layers = nn.ModuleList()
 
         if self.prediction_mode == 'context_head':
             self.context_hidden_head = ContextHiddenPredictionHead(
@@ -1582,15 +1947,50 @@ class DualTowerModel(nn.Module):
         self.semantic_slot_self_norm = None
         self.semantic_slot_weight = None
         self.semantic_slot_dropout = None
-        self.metadata_attn_use_value = bool(cfg.metadata_attn_use_value)
+        self.attention_key_source = _resolve_attention_key_source(
+            cfg.attention_key_source,
+            cfg.metadata_attn_use_value,
+        )
+        self.metadata_attn_use_value = self.attention_key_source == 'metadata_value'
         self.metadata_attn_concat_query = bool(cfg.metadata_attn_concat_query)
         self.metadata_attn_direct_score = bool(cfg.metadata_attn_direct_score)
+        self.metadata_attn_score_transform = _resolve_attention_score_transform(
+            cfg.metadata_attn_score_transform
+        )
+        if (
+            self.metadata_attn_score_transform != 'softmax'
+            and not self.metadata_attn_direct_score
+        ):
+            raise ValueError(
+                "masked_zscore score transform currently requires "
+                "metadata_attn_direct_score=True"
+            )
+        self.metadata_attn_use_seq_mixing = bool(
+            getattr(cfg, 'metadata_attn_use_seq_mixing', True)
+        )
+        if not self.metadata_attn_use_seq_mixing and not self.metadata_attn_direct_score:
+            raise ValueError(
+                "metadata_attn_use_seq_mixing=False requires "
+                "metadata_attn_direct_score=True"
+            )
+        self.metadata_attn_zero_init_gate = bool(
+            getattr(cfg, 'metadata_attn_zero_init_gate', False)
+        )
+        if self.metadata_attn_zero_init_gate and self.metadata_attn_use_seq_mixing:
+            raise ValueError(
+                "metadata_attn_zero_init_gate=True requires "
+                "metadata_attn_use_seq_mixing=False"
+            )
         self.metadata_value_proj = None
         self.metadata_q_proj = None
         self.metadata_k_proj = None
         self.metadata_v_proj = None
         self.metadata_hyper_norm = None
         self.metadata_hyper_linear = None
+        self.metadata_seq_gate = None
+        self.query_decoder_output_head = None
+        self.query_tower_output_head = None
+        decoder_context_len = _decoder_context_len(cfg)
         self.register_buffer('room_sensor_to_group', None, persistent=False)
         self.register_buffer('room_time_bin_edges', None, persistent=False)
         self.register_buffer('room_slot_group_ids', None, persistent=False)
@@ -1643,7 +2043,7 @@ class DualTowerModel(nn.Module):
             self.query_decoder_scale_bias = None
             self.query_decoder_delta_weight = None
             self.free_temporal_delta_weight = nn.Parameter(
-                torch.zeros(cfg.pred_len, cfg.context_max_len)
+                torch.zeros(cfg.pred_len, decoder_context_len)
             )
             self.content_aware_temporal_scorer = None
             self.ca_query_norm = None
@@ -1674,7 +2074,7 @@ class DualTowerModel(nn.Module):
             self.query_decoder_bias = None
             self.query_decoder_scale_bias = None
             if self.query_decoder_mode in {'f0_attention_residual', 'f0_aux_attention_gated', 'f0_aux_select_gated'}:
-                self.query_decoder_delta_weight = nn.Linear(cfg.d_model, cfg.context_max_len)
+                self.query_decoder_delta_weight = nn.Linear(cfg.d_model, decoder_context_len)
                 nn.init.zeros_(self.query_decoder_delta_weight.weight)
                 nn.init.zeros_(self.query_decoder_delta_weight.bias)
             else:
@@ -1724,7 +2124,7 @@ class DualTowerModel(nn.Module):
         elif self.query_decoder_mode in {'f0_select_then_aggregate', 'select_then_aggregate_with_base', 'f0_select_modulate'}:
             self.query_decoder_bias = None
             self.query_decoder_scale_bias = None
-            self.query_decoder_delta_weight = nn.Linear(cfg.d_model, cfg.context_max_len)
+            self.query_decoder_delta_weight = nn.Linear(cfg.d_model, decoder_context_len)
             nn.init.zeros_(self.query_decoder_delta_weight.weight)
             nn.init.zeros_(self.query_decoder_delta_weight.bias)
             self.free_temporal_delta_weight = None
@@ -1746,7 +2146,7 @@ class DualTowerModel(nn.Module):
         elif self.query_decoder_mode == 'f0_slot_context_hypernetwork':
             self.query_decoder_bias = None
             self.query_decoder_scale_bias = None
-            self.query_decoder_delta_weight = nn.Linear(cfg.d_model, cfg.context_max_len)
+            self.query_decoder_delta_weight = nn.Linear(cfg.d_model, decoder_context_len)
             nn.init.zeros_(self.query_decoder_delta_weight.weight)
             nn.init.zeros_(self.query_decoder_delta_weight.bias)
             self.free_temporal_delta_weight = None
@@ -1882,20 +2282,25 @@ class DualTowerModel(nn.Module):
             if self.metadata_attn_use_value:
                 self.metadata_value_proj = nn.Linear(1, cfg.d_model)
             if self.metadata_attn_direct_score:
-                self.metadata_hyper_norm = nn.LayerNorm(cfg.context_max_len)
-                self.metadata_hyper_linear = nn.Linear(cfg.context_max_len, cfg.context_max_len)
-                nn.init.zeros_(self.metadata_hyper_linear.weight)
-                nn.init.zeros_(self.metadata_hyper_linear.bias)
+                self.metadata_hyper_norm = nn.LayerNorm(decoder_context_len)
+                if self.metadata_attn_use_seq_mixing:
+                    self.metadata_hyper_linear = nn.Linear(decoder_context_len, decoder_context_len)
+                    nn.init.zeros_(self.metadata_hyper_linear.weight)
+                    nn.init.zeros_(self.metadata_hyper_linear.bias)
+                else:
+                    self.metadata_hyper_linear = None
+                    if self.metadata_attn_zero_init_gate:
+                        self.metadata_seq_gate = nn.Parameter(torch.zeros(1))
             else:
                 hyper_in_dim = cfg.d_model * (2 if self.metadata_attn_concat_query else 1)
                 self.metadata_hyper_norm = nn.LayerNorm(hyper_in_dim)
-                self.metadata_hyper_linear = nn.Linear(hyper_in_dim, cfg.context_max_len)
+                self.metadata_hyper_linear = nn.Linear(hyper_in_dim, decoder_context_len)
                 nn.init.zeros_(self.metadata_hyper_linear.weight)
                 nn.init.zeros_(self.metadata_hyper_linear.bias)
         else:
             self.query_decoder_bias = None
             self.query_decoder_scale_bias = None
-            self.query_decoder_delta_weight = nn.Linear(cfg.d_model, cfg.context_max_len)
+            self.query_decoder_delta_weight = nn.Linear(cfg.d_model, decoder_context_len)
             nn.init.zeros_(self.query_decoder_delta_weight.weight)
             nn.init.zeros_(self.query_decoder_delta_weight.bias)
             self.free_temporal_delta_weight = None
@@ -1903,6 +2308,60 @@ class DualTowerModel(nn.Module):
             self.ca_query_norm = None
             self.ca_context_norm = None
             self.ca_temporal_attn = None
+
+        if (
+            self.prediction_mode == 'query_decoder'
+            and str(cfg.context_backbone).lower() == 'tfmixer_full'
+        ):
+            head_mode = str(cfg.query_decoder_head_mode or 'linear').lower()
+            if head_mode == 'linear':
+                self.query_decoder_output_head = nn.Linear(cfg.d_model, 1)
+            elif head_mode == 'mlp':
+                self.query_decoder_output_head = nn.Sequential(
+                    nn.LayerNorm(cfg.d_model),
+                    nn.Linear(cfg.d_model, cfg.query_mlp_hidden),
+                    nn.GELU(),
+                    nn.Dropout(cfg.dropout),
+                    nn.Linear(cfg.query_mlp_hidden, 1),
+                )
+            else:
+                raise ValueError(f"Unsupported query_decoder_head_mode: {cfg.query_decoder_head_mode}")
+
+        if self.query_output_tower == 'query_additive':
+            head_mode = str(cfg.query_decoder_head_mode or 'linear').lower()
+            if head_mode == 'linear':
+                head = nn.Linear(cfg.d_model, 1)
+            elif head_mode == 'mlp':
+                head = nn.Sequential(
+                    nn.LayerNorm(cfg.d_model),
+                    nn.Linear(cfg.d_model, cfg.query_mlp_hidden),
+                    nn.GELU(),
+                    nn.Dropout(cfg.dropout),
+                    nn.Linear(cfg.query_mlp_hidden, 1),
+                )
+            else:
+                raise ValueError(f"Unsupported query_decoder_head_mode: {cfg.query_decoder_head_mode}")
+            # 末层零初始化：step-0 这一路恒为 0，预测与 query_output_tower='context'
+            # 逐位相同，使 F1o 与 E3a 的唯一差异是「query 表征能否加性进入输出」。
+            # 只有末层置零，前面的层保持正常初始化，避免 E3a 踩过的零初始化梯度死锁。
+            last_linear = head if isinstance(head, nn.Linear) else head[-1]
+            nn.init.zeros_(last_linear.weight)
+            nn.init.zeros_(last_linear.bias)
+            self.query_tower_output_head = head
+
+        self.change_head = None
+        if cfg.last_strategy not in {"none", "classification_gate", "last_residual"}:
+            raise ValueError("Unknown last_strategy")
+        if cfg.last_strategy != "none":
+            if (not cfg.sample_device_normalization or cfg.timemixer_internal_normalization
+                    or self.prediction_mode != "query_decoder"
+                    or self.query_decoder_mode != "metadata_attention_hypernetwork"
+                    or cfg.context_backbone != "timemixer_full"):
+                raise ValueError("Last ablations require B's sample-device E3a configuration")
+        if cfg.last_strategy == "classification_gate":
+            # Append after ALL base modules and preserve the shared RNG stream.
+            with torch.random.fork_rng(devices=[]):
+                self.change_head = nn.Linear(cfg.d_model, 1)
 
     def _cross_attention_temporal_hidden(
         self,
@@ -2008,7 +2467,7 @@ class DualTowerModel(nn.Module):
         allowed = torch.stack(allowed_by_role, dim=1)  # [B, S, L]
 
         if context_time is not None and anchor_time is not None:
-            age = (anchor_time.float().unsqueeze(1) - context_time.float()).clamp_min(0.0)
+            age = _age_seconds(anchor_time, context_time)
             short = age <= float(self.cfg.slot_short_window_sec)
             mid = (age > float(self.cfg.slot_short_window_sec)) & (age <= float(self.cfg.slot_mid_window_sec))
             long = age > float(self.cfg.slot_mid_window_sec)
@@ -2165,7 +2624,7 @@ class DualTowerModel(nn.Module):
             )
 
         if context_time is not None and anchor_time is not None:
-            age_sec = (anchor_time.float().unsqueeze(1) - context_time.float()).clamp_min(0.0)
+            age_sec = _age_seconds(anchor_time, context_time)
             # log1p keeps long 6h histories in a compact range while preserving recency order.
             age_feat = torch.log1p(age_sec / 3600.0).unsqueeze(-1)
             time_key = self.semantic_slot_time_key(age_feat)
@@ -2240,7 +2699,7 @@ class DualTowerModel(nn.Module):
         ) & valid_sensor.unsqueeze(1)
 
         if context_time is not None and anchor_time is not None:
-            age = (anchor_time.float().unsqueeze(1) - context_time.float()).clamp_min(0.0)
+            age = _age_seconds(anchor_time, context_time)
             edges = self.room_time_bin_edges.to(context_sensor.device)
             slot_time = self.room_slot_time_bin_ids.to(context_sensor.device)
             time_allowed = []
@@ -2286,6 +2745,33 @@ class DualTowerModel(nn.Module):
             metadata = metadata.masked_fill(context_mask.bool().unsqueeze(-1), 0.0)
         return metadata
 
+    def _metadata_attention_key_repr(
+        self,
+        context_hidden: Optional[torch.Tensor],
+        context_sensor: Optional[torch.Tensor],
+        context_time: Optional[torch.Tensor],
+        context_value: Optional[torch.Tensor],
+        context_mask: Optional[torch.Tensor],
+        anchor_time: Optional[torch.Tensor],
+    ) -> torch.Tensor:
+        if self.attention_key_source == 'context_hidden':
+            if context_hidden is None:
+                raise RuntimeError(
+                    "attention_key_source='context_hidden' requires context_hidden."
+                )
+            key_repr = context_hidden
+            if context_mask is not None:
+                key_repr = key_repr.masked_fill(context_mask.bool().unsqueeze(-1), 0.0)
+            return key_repr
+
+        return self._metadata_context_repr(
+            context_sensor=context_sensor,
+            context_time=context_time,
+            context_value=context_value,
+            context_mask=context_mask,
+            anchor_time=anchor_time,
+        )
+
     def _metadata_attention_temporal_weight(
         self,
         query_vec: torch.Tensor,
@@ -2294,17 +2780,19 @@ class DualTowerModel(nn.Module):
         context_value: Optional[torch.Tensor],
         context_mask: Optional[torch.Tensor],
         anchor_time: Optional[torch.Tensor],
+        context_hidden: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         if (
             self.metadata_q_proj is None
             or self.metadata_k_proj is None
             or self.metadata_v_proj is None
             or self.metadata_hyper_norm is None
-            or self.metadata_hyper_linear is None
+            or (self.metadata_hyper_linear is None and self.metadata_attn_use_seq_mixing)
         ):
             raise RuntimeError("metadata_attention_hypernetwork 模式缺少必要模块。")
 
-        metadata = self._metadata_context_repr(
+        key_repr = self._metadata_attention_key_repr(
+            context_hidden=context_hidden,
             context_sensor=context_sensor,
             context_time=context_time,
             context_value=context_value,
@@ -2312,22 +2800,39 @@ class DualTowerModel(nn.Module):
             anchor_time=anchor_time,
         )
         q = self.metadata_q_proj(query_vec)
-        k = self.metadata_k_proj(metadata)
+        k = self.metadata_k_proj(key_repr)
         scores = torch.einsum('bnd,bld->bnl', q, k) / (q.size(-1) ** 0.5)
-        if context_mask is not None:
+        if context_mask is not None and self.metadata_attn_score_transform == 'softmax':
             mask = context_mask.bool()
             no_valid = (~mask).sum(dim=-1) == 0
             if no_valid.any() and mask.size(1) > 0:
                 mask = mask.clone()
                 mask[no_valid, 0] = False
             scores = scores.masked_fill(mask.unsqueeze(1), torch.finfo(scores.dtype).min)
-        attn = torch.softmax(scores, dim=-1)
 
         if self.metadata_attn_direct_score:
-            hyper_input = self.metadata_hyper_norm(attn)
+            if self.metadata_attn_score_transform == 'masked_zscore':
+                hyper_input = _masked_score_zscore(
+                    scores,
+                    context_mask,
+                    self.metadata_hyper_norm,
+                )
+                if not self.metadata_attn_use_seq_mixing:
+                    # E2-L1：去掉 L×L 序列维线性，权重 = λ·LN(zscore)。
+                    weight = self.query_decoder_delta_scale * hyper_input
+                    if self.metadata_attn_zero_init_gate:
+                        weight = torch.tanh(self.metadata_seq_gate) * weight
+                    return weight
+            else:
+                attn = torch.softmax(scores, dim=-1)
+                if not self.metadata_attn_use_seq_mixing:
+                    # E2-L2/L3：权重直接用 softmax 凸组合（不过 LayerNorm，保持凸性）。
+                    return self.query_decoder_delta_scale * attn
+                hyper_input = self.metadata_hyper_norm(attn)
             return self.query_decoder_delta_scale * self.metadata_hyper_linear(hyper_input)
 
-        v = self.metadata_v_proj(metadata)
+        attn = torch.softmax(scores, dim=-1)
+        v = self.metadata_v_proj(key_repr)
         h_q = torch.einsum('bnl,bld->bnd', attn, v)
         if self.metadata_attn_concat_query:
             hyper_input = torch.cat([query_vec, h_q], dim=-1)
@@ -2336,21 +2841,103 @@ class DualTowerModel(nn.Module):
         hyper_input = self.metadata_hyper_norm(hyper_input)
         return self.query_decoder_delta_scale * self.metadata_hyper_linear(hyper_input)
 
+    def _backbone_agnostic_query_decoder(
+        self,
+        context_hidden: torch.Tensor,
+        query_vec: torch.Tensor,
+        context_mask: Optional[torch.Tensor] = None,
+        context_sensor: Optional[torch.Tensor] = None,
+        context_time: Optional[torch.Tensor] = None,
+        context_value: Optional[torch.Tensor] = None,
+        anchor_time: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        """Decode query predictions from generic context tokens."""
+        if self.query_decoder_output_head is None:
+            raise RuntimeError("Backbone-agnostic query decoder is missing its output head.")
+        if context_mask is not None:
+            context_hidden = context_hidden.masked_fill(context_mask.unsqueeze(-1), 0.0)
+
+        if self.query_decoder_mode == 'bias':
+            return self.query_decoder_bias(query_vec)
+
+        if self.query_decoder_mode == 'cross_attention_temporal':
+            decoded_hidden = self._cross_attention_temporal_hidden(
+                context_hidden=context_hidden,
+                query_vec=query_vec,
+                context_mask=context_mask,
+            )
+            return self.query_decoder_output_head(decoded_hidden)
+
+        if self.query_decoder_mode == 'content_aware_temporal_weights':
+            if self.content_aware_temporal_scorer is None:
+                raise RuntimeError("content_aware_temporal_weights mode is missing scorer.")
+            q = query_vec.unsqueeze(2).expand(-1, -1, context_hidden.size(1), -1)
+            c = context_hidden.unsqueeze(1).expand(-1, query_vec.size(1), -1, -1)
+            pair_features = torch.cat([q, c, q * c, q - c], dim=-1)
+            scores = self.content_aware_temporal_scorer(pair_features).squeeze(-1)
+            if context_mask is not None:
+                scores = scores.masked_fill(context_mask.unsqueeze(1), torch.finfo(scores.dtype).min)
+            temporal_weight = torch.softmax(scores, dim=-1)
+        elif self.query_decoder_mode == 'metadata_attention_hypernetwork':
+            temporal_weight = self._metadata_attention_temporal_weight(
+                query_vec=query_vec,
+                context_hidden=context_hidden,
+                context_sensor=context_sensor,
+                context_time=context_time,
+                context_value=context_value,
+                context_mask=context_mask,
+                anchor_time=anchor_time,
+            )
+        elif self.query_decoder_mode == 'free_temporal_weights':
+            if self.free_temporal_delta_weight is None:
+                raise RuntimeError("free_temporal_weights mode is missing free weights.")
+            if query_vec.size(1) != self.free_temporal_delta_weight.size(0):
+                raise ValueError(
+                    f"query length {query_vec.size(1)} does not match free weight rows "
+                    f"{self.free_temporal_delta_weight.size(0)}"
+                )
+            temporal_weight = self.free_temporal_delta_weight.unsqueeze(0)
+        else:
+            if self.query_decoder_delta_weight is None:
+                raise RuntimeError(
+                    f"{self.query_decoder_mode} is not supported for generic context tokens."
+                )
+            temporal_weight = self.query_decoder_delta_scale * self.query_decoder_delta_weight(query_vec)
+
+        if temporal_weight.size(-1) != context_hidden.size(1):
+            raise ValueError(
+                f"temporal weight length {temporal_weight.size(-1)} does not match "
+                f"context token length {context_hidden.size(1)}"
+            )
+        if context_mask is not None:
+            temporal_weight = temporal_weight.masked_fill(context_mask.unsqueeze(1), 0.0)
+        decoded_hidden = torch.einsum('bld,bnl->bnd', context_hidden, temporal_weight)
+        return self.query_decoder_output_head(decoded_hidden)
+
     def _query_conditioned_decoder(
         self,
         context_hidden: torch.Tensor,
         query_vec: torch.Tensor,
-        base_prediction: torch.Tensor,
+        base_prediction: Optional[torch.Tensor],
         context_mask: Optional[torch.Tensor] = None,
         context_sensor: Optional[torch.Tensor] = None,
         context_aux_mask: Optional[torch.Tensor] = None,
         context_time: Optional[torch.Tensor] = None,
         context_value: Optional[torch.Tensor] = None,
         anchor_time: Optional[torch.Tensor] = None,
+        return_hidden: bool = False,
     ) -> torch.Tensor:
         """Bridge decoder experiments D1-D3 around the TimeMixer scale-0 decoder."""
-        if self.cfg.context_backbone not in {'timemixer_full', 'tfmixer'}:
-            raise RuntimeError("query_decoder requires context_backbone='timemixer_full' or 'tfmixer'.")
+        if self.cfg.context_backbone != 'timemixer_full':
+            return self._backbone_agnostic_query_decoder(
+                context_hidden=context_hidden,
+                query_vec=query_vec,
+                context_mask=context_mask,
+                context_sensor=context_sensor,
+                context_time=context_time,
+                context_value=context_value,
+                anchor_time=anchor_time,
+            )
         if context_mask is not None:
             context_hidden = context_hidden.masked_fill(context_mask.unsqueeze(-1), 0.0)
 
@@ -2509,6 +3096,7 @@ class DualTowerModel(nn.Module):
                 )
             temporal_weight = self._metadata_attention_temporal_weight(
                 query_vec=query_vec,
+                context_hidden=context_hidden,
                 context_sensor=context_sensor,
                 context_time=context_time,
                 context_value=context_value,
@@ -2517,7 +3105,11 @@ class DualTowerModel(nn.Module):
             )
             decoded_hidden = torch.einsum('bld,bnl->bnd', context_hidden, temporal_weight)
             prediction = self.context_tower.scale0_projection(decoded_hidden)
-            return self.context_tower.denormalize_prediction(prediction)
+            if self.query_tower_output_head is not None:
+                # F1o：query 表征加性进入输出，与检索读出同处归一化空间后一起 denorm。
+                prediction = prediction + self.query_tower_output_head(query_vec)
+            prediction = self.context_tower.denormalize_prediction(prediction)
+            return (prediction, decoded_hidden) if return_hidden else prediction
         if self.query_decoder_mode == 'f0_aux_select_gated':
             if (
                 self.ca_aux_gate is None
@@ -2649,6 +3241,30 @@ class DualTowerModel(nn.Module):
         return self
 
     def forward(self, batch: dict) -> dict:
+        if not self.cfg.sample_device_normalization:
+            return self._forward_core(batch)
+        if self.cfg.timemixer_internal_normalization:
+            raise ValueError("Sample-device ablation requires internal normalization disabled")
+        if (self.prediction_mode != "query_decoder"
+                or self.query_decoder_mode != "metadata_attention_hypernetwork"
+                or self.cfg.context_backbone != "timemixer_full"):
+            raise ValueError("Sample-device ablation is validated for E3a MAHV only")
+        from .sample_device_normalization import normalize_context, restore_queries
+        normalized_batch, stats = normalize_context(batch, self.cfg.num_sensors)
+        outputs = self._forward_core(normalized_batch)
+        if self.cfg.last_strategy == "none":
+            outputs["prediction"] = restore_queries(outputs["prediction"], batch, stats)
+        else:
+            from .last_prediction import apply_last_strategy
+            outputs = apply_last_strategy(outputs, batch, stats, self.cfg.num_sensors,
+                                          self.cfg.last_strategy, self.cfg.change_gate_probability)
+        # The unused fixed-slot head has no guaranteed query-device alignment.
+        if "timemixer_predicted_steps" in outputs:
+            outputs["sample_normalized_timemixer_predicted_steps"] = outputs.pop(
+                "timemixer_predicted_steps")
+        return outputs
+
+    def _forward_core(self, batch: dict) -> dict:
         """
         Args:
             batch: {
@@ -2677,6 +3293,35 @@ class DualTowerModel(nn.Module):
             )
 
         # 1. Context Tower: 编码历史
+        query_mask = batch.get('query_mask')
+        encoder_block_hook = None
+        query_state = None
+        if self.bidirectional_injections is not None:
+            if 'query_sensor' not in batch:
+                raise KeyError("batch 缺少 query_sensor，当前模型要求显式提供每个 query 对应的设备 ID。")
+            query_state = {
+                'vec': self.query_tower.embed_queries(
+                    batch['query_sensor'],
+                    batch['query_time'],
+                    anchor_time=anchor_time,
+                    query_padding_mask=query_mask,
+                    role_emb=self.query_role_emb,
+                )
+            }
+            context_mask_for_hook = batch.get('context_mask')
+
+            def encoder_block_hook(layer_idx, context_hidden, _state=query_state):
+                q = self.query_tower.apply_block(layer_idx, _state['vec'], query_mask)
+                q, c = self.bidirectional_injections[layer_idx](
+                    q, context_hidden, context_mask_for_hook, query_mask
+                )
+                _state['vec'] = q
+                return c
+
+        context_forward_kwargs = {}
+        if encoder_block_hook is not None:
+            context_forward_kwargs['encoder_block_hook'] = encoder_block_hook
+
         if self.cfg.freeze_context:
             with torch.no_grad():
                 context_outputs = self.context_tower(
@@ -2684,7 +3329,8 @@ class DualTowerModel(nn.Module):
                     batch['context_value'],
                     batch['context_time'],
                     anchor_time=anchor_time,
-                    key_padding_mask=batch.get('context_mask')
+                    key_padding_mask=batch.get('context_mask'),
+                    **context_forward_kwargs,
                 )
         else:
             context_outputs = self.context_tower(
@@ -2692,30 +3338,12 @@ class DualTowerModel(nn.Module):
                 batch['context_value'],
                 batch['context_time'],
                 anchor_time=anchor_time,
-                key_padding_mask=batch.get('context_mask')
+                key_padding_mask=batch.get('context_mask'),
+                **context_forward_kwargs,
             )
         context_hidden = context_outputs['context_hidden']
         context_vec = context_outputs['context_vec']
         context_mask = context_outputs.get('context_mask')
-        query_mask = batch.get('query_mask')
-
-        if self.prediction_mode == 'mtan_direct':
-            if 'query_sensor' not in batch or 'query_time' not in batch:
-                raise KeyError("mtan_direct requires query_sensor and query_time in batch.")
-            prediction = self.context_tower.mtan_direct_predict(
-                context_outputs=context_outputs,
-                query_sensor=batch['query_sensor'],
-                query_time=batch['query_time'],
-                anchor_time=anchor_time,
-                query_padding_mask=query_mask,
-            )
-            return {
-                'prediction': prediction,
-                'context_vec': context_vec,
-                'context_hidden': context_hidden,
-                'query_vec': None,
-                'interaction': None,
-            }
 
         if self.prediction_mode == 'timemixer_direct':
             prediction = context_outputs.get('timemixer_predicted_steps')
@@ -2759,10 +3387,12 @@ class DualTowerModel(nn.Module):
                 'interaction': None,
             }
 
-        if self.prediction_mode == 'query_decoder' and self.query_decoder_mode == 'free_temporal_weights':
+        if (
+            self.prediction_mode == 'query_decoder'
+            and self.query_decoder_mode == 'free_temporal_weights'
+            and self.cfg.context_backbone == 'timemixer_full'
+        ):
             base_prediction = context_outputs.get('timemixer_predicted_steps')
-            if base_prediction is None and self.cfg.context_backbone == 'tfmixer':
-                base_prediction = context_hidden.new_zeros(context_hidden.size(0), self.cfg.pred_len, 1)
             if base_prediction is None:
                 raise RuntimeError("query_decoder 需要 TimeMixer scale-0 baseline prediction。")
             prediction = self._query_conditioned_decoder(
@@ -2788,37 +3418,45 @@ class DualTowerModel(nn.Module):
             }
 
         # 2. Query Tower: 编码目标
-        if 'query_sensor' not in batch:
-            raise KeyError("batch 缺少 query_sensor，当前模型要求显式提供每个 query 对应的设备 ID。")
+        if query_state is not None:
+            query_vec = self.query_tower.finalize_queries(query_state['vec'], query_mask)
+        else:
+            if 'query_sensor' not in batch:
+                raise KeyError("batch 缺少 query_sensor，当前模型要求显式提供每个 query 对应的设备 ID。")
 
-        query_sensor = batch['query_sensor']
-        query_time = batch['query_time']
+            query_sensor = batch['query_sensor']
+            query_time = batch['query_time']
 
-        query_vec = self.query_tower(
-            query_sensor,
-            query_time,
-            anchor_time=anchor_time,
-            query_padding_mask=query_mask,
-            role_emb=self.query_role_emb,
-        )  # [B, N, D]
+            query_vec = self.query_tower(
+                query_sensor,
+                query_time,
+                anchor_time=anchor_time,
+                query_padding_mask=query_mask,
+                role_emb=self.query_role_emb,
+                context_hidden=context_hidden,
+                context_mask=context_mask,
+            )  # [B, N, D]
 
         if self.prediction_mode == 'query_decoder':
             base_prediction = context_outputs.get('timemixer_predicted_steps')
-            if base_prediction is None and self.cfg.context_backbone == 'tfmixer':
-                base_prediction = context_hidden.new_zeros(context_hidden.size(0), query_vec.size(1), 1)
-            if base_prediction is None:
+            if base_prediction is None and self.cfg.context_backbone == 'timemixer_full':
                 raise RuntimeError("query_decoder 需要 TimeMixer scale-0 baseline prediction。")
             prediction = self._query_conditioned_decoder(
                 context_hidden=context_hidden,
                 query_vec=query_vec,
                 base_prediction=base_prediction,
                 context_mask=context_mask,
-                context_sensor=batch.get('context_sensor'),
+                context_sensor=context_outputs.get('context_token_sensor', batch.get('context_sensor')),
                 context_aux_mask=batch.get('context_aux_mask'),
-                context_time=batch.get('context_time'),
-                context_value=batch.get('context_value'),
+                context_time=context_outputs.get('context_token_time', batch.get('context_time')),
+                context_value=context_outputs.get('context_token_value', batch.get('context_value')),
                 anchor_time=anchor_time,
+                return_hidden=self.change_head is not None,
             )
+            extra = {}
+            if self.change_head is not None:
+                prediction, decoded_hidden = prediction
+                extra["change_logits"] = self.change_head(decoded_hidden)
             if query_mask is not None:
                 prediction = prediction.masked_fill(query_mask.unsqueeze(-1), 0.0)
             return {
@@ -2827,6 +3465,7 @@ class DualTowerModel(nn.Module):
                 'context_hidden': context_hidden,
                 'query_vec': query_vec,
                 'interaction': None,
+                **extra,
                 'timemixer_predicted_steps': base_prediction,
             }
 
@@ -2842,6 +3481,13 @@ class DualTowerModel(nn.Module):
                 context_mask=context_mask,
                 query_padding_mask=query_mask,
             )  # [B, N, D]
+            for extra_layer in self.extra_interaction_layers:
+                interaction = extra_layer(
+                    interaction,
+                    context_hidden,
+                    context_mask=context_mask,
+                    query_padding_mask=query_mask,
+                )
         else:
             interaction = self.interaction_layer(
                 query_vec,

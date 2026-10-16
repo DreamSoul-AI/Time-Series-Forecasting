@@ -29,6 +29,14 @@ import pandas as pd
 TWO_TOWER_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(TWO_TOWER_ROOT, 'data')
 SPLITS = ('train', 'val', 'test')
+TIMESTAMP_CSV_FORMAT = '%Y-%m-%d %H:%M:%S.%f'
+
+
+def parse_timestamp_column(values):
+    try:
+        return pd.to_datetime(values, format='mixed')
+    except (TypeError, ValueError):
+        return pd.to_datetime(values)
 
 
 def with_house_prefix(sensor_names: pd.Series, house: str) -> pd.Series:
@@ -143,12 +151,12 @@ def main():
                 all_devices[house] = sorted(df['d_name'].unique())
             print(f'[{split}] {house}: {len(df):,} 行 ({path})')
         merged = pd.concat(parts, ignore_index=True)
-        merged['ts'] = pd.to_datetime(merged['ts'])
-        merged = merged.sort_values('ts').reset_index(drop=True)
+        merged['ts'] = parse_timestamp_column(merged['ts'])
+        merged = merged.sort_values('ts', kind='mergesort').reset_index(drop=True)
         preferred = [col for col in ('ts', 'house', 'd_name', 'd_value') if col in merged.columns]
         merged = merged[preferred + [col for col in merged.columns if col not in preferred]]
         out_path = os.path.join(args.data_dir, f'{args.out_prefix}_{split}.csv')
-        merged.to_csv(out_path, index=False)
+        merged.to_csv(out_path, index=False, date_format=TIMESTAMP_CSV_FORMAT)
         print(f'[{split}] 合并 -> {out_path} ({len(merged):,} 行, '
               f'{merged["ts"].iloc[0]} ~ {merged["ts"].iloc[-1]})')
 

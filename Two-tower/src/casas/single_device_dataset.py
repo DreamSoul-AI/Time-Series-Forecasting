@@ -12,6 +12,13 @@ import torch.nn.functional as F
 from torch.utils.data import Dataset
 
 
+def _parse_datetime(values):
+    try:
+        return pd.to_datetime(values, format="mixed")
+    except (TypeError, ValueError):
+        return pd.to_datetime(values)
+
+
 @dataclass
 class SingleDeviceForecastConfig:
     target_sensor: str = "LS019"
@@ -234,16 +241,16 @@ class SingleDeviceForecastDataset(Dataset):
         false_mask = np.zeros((cfg.pred_events,), dtype=np.bool_)
 
         sample = {
-            "anchor_time": torch.tensor(anchor_time, dtype=torch.float32),
+            "anchor_time": torch.tensor(anchor_time, dtype=torch.float64),
             "context_sensor": torch.from_numpy(self.sensor_indices[context_rows].astype(np.int64)),
             "context_value": torch.from_numpy(self.values[context_rows].astype(np.float32)),
-            "context_time": torch.from_numpy(self.timestamps[context_rows].astype(np.float32)),
+            "context_time": torch.from_numpy(self.timestamps[context_rows].astype(np.float64)),
             "context_mask": torch.from_numpy(aux_context_mask.copy()) if cfg.mask_aux_context else torch.zeros(
                 (context_rows.shape[0],), dtype=torch.bool
             ),
             "context_aux_mask": torch.from_numpy(aux_context_mask.copy()),
             "query_sensor": torch.from_numpy(self.sensor_indices[query_rows].astype(np.int64)),
-            "query_time": torch.from_numpy(self.timestamps[query_rows].astype(np.float32)),
+            "query_time": torch.from_numpy(self.timestamps[query_rows].astype(np.float64)),
             "target_binary": torch.from_numpy(target_binary.astype(np.float32)),
             "target_count": torch.from_numpy(zeros.copy()),
             "target_tte": torch.from_numpy(zeros.copy()),
@@ -271,7 +278,7 @@ class SingleDeviceForecastDataset(Dataset):
         if missing:
             raise KeyError(f"输入数据缺少必要列: {missing}")
 
-        ts_dt = pd.to_datetime(df[cfg.timestamp_key])
+        ts_dt = _parse_datetime(df[cfg.timestamp_key])
         base_ts = ts_dt.min()
         timestamps = (ts_dt - base_ts).dt.total_seconds().astype(np.float64)
 
@@ -325,9 +332,9 @@ def build_single_device_collate_fn(
 ):
     """Pad context tensors to a fixed maximum length.
 
-    Left padding keeps the most recent context event aligned with the final
-    input slot. The default remains right padding for legacy single-device
-    experiments; event-query callers opt into left padding explicitly.
+    ``left`` keeps the most recent context event aligned with the final input
+    slot. The default remains ``right`` for legacy single-device experiments;
+    event-query callers opt into left padding explicitly.
     """
 
     padding_side = str(padding_side).strip().lower()

@@ -12,20 +12,19 @@ class LossConfig:
     count_weight: float = 1.0
     tte_weight: float = 1.0
     reg_weight: float = 1.0
-    regression_loss: str = "mae"  # mae | mse
     use_uncertainty: bool = False
+    regression_type: str = "mae"
+
+    def __post_init__(self):
+        self.regression_type = str(self.regression_type).strip().lower()
+        if self.regression_type not in {"mae", "mse"}:
+            raise ValueError("regression_type must be 'mae' or 'mse'")
 
 
 class MultiTaskLoss(nn.Module):
     def __init__(self, cfg: LossConfig):
         super().__init__()
         self.cfg = cfg
-        self.regression_loss = str(cfg.regression_loss).strip().lower()
-        if self.regression_loss not in {"mae", "mse"}:
-            raise ValueError(
-                "regression_loss must be one of {'mae', 'mse'}, "
-                f"got {cfg.regression_loss!r}"
-            )
         if cfg.use_uncertainty:
             self.log_sigma = nn.Parameter(torch.zeros(4))
 
@@ -97,12 +96,11 @@ class MultiTaskLoss(nn.Module):
         if reg is not None and targets.get("target_reg") is not None:
             target = targets["target_reg"].to(device)
             mask = masks.get("mask_reg")
-            residual = reg - target
-            loss_reg = (
-                residual.abs()
-                if self.regression_loss == "mae"
-                else residual.pow(2)
-            )
+            diff = reg - target
+            if self.cfg.regression_type == "mae":
+                loss_reg = torch.abs(diff)
+            else:
+                loss_reg = diff.pow(2)
             if mask is not None:
                 loss_reg = loss_reg.masked_fill(~mask.unsqueeze(-1), 0.0)
                 denom = mask.unsqueeze(-1).float().sum().clamp_min(1.0)

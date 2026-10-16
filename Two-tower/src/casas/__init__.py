@@ -6,7 +6,6 @@ from .single_device_dataset import SingleDeviceForecastConfig, SingleDeviceForec
 from .dual_tower_model import DualTowerModel, DualTowerConfig
 from .dualtower1 import DualTowerModel as DualTowerModelV1, DualTowerConfig as DualTowerConfigV1
 from .time_features import TimeFeatureEncoder, TimeFeatureConfig
-from .tslib_adapter import TSLibAdapterConfig, TSLibForecastAdapter
 from .losses import MultiTaskLoss, LossConfig
 from .metrics import compute_metrics
 
@@ -27,8 +26,6 @@ __all__ = [
     "DualTowerConfigV1",
     "TimeFeatureEncoder",
     "TimeFeatureConfig",
-    "TSLibAdapterConfig",
-    "TSLibForecastAdapter",
     "MultiTaskLoss",
     "LossConfig",
     "compute_metrics",
