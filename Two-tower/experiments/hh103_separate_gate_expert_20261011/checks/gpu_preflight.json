@@ -1,0 +1,25 @@
+{
+  "status": "passed",
+  "arms": {
+    "gate_only": {
+      "status": "passed",
+      "optimizer_steps": 0,
+      "batch_size": 64,
+      "supervised_queries": 5534,
+      "loss": 0.6902583837509155,
+      "grad_norm": 24.502748489379883,
+      "peak_cuda_memory_bytes": 8892442624,
+      "shared_initial_sha256": "877335e463f14426d242c50e74cb76507216b90749280f371e2df72eef28a938"
+    },
+    "change_only": {
+      "status": "passed",
+      "optimizer_steps": 0,
+      "batch_size": 64,
+      "supervised_queries": 2005,
+      "loss": 1.5492992401123047,
+      "grad_norm": 128.5922088623047,
+      "peak_cuda_memory_bytes": 8901326336,
+      "shared_initial_sha256": "877335e463f14426d242c50e74cb76507216b90749280f371e2df72eef28a938"
+    }
+  }
+}

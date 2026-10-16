@@ -1,0 +1,26 @@
+--- baseline/src/model/timemixer.py
++++ src/model/timemixer.py
+@@ -138,7 +138,7 @@
+         self.affine = affine
+         self.non_norm = non_norm
+         # legacy: 反归一化后仍施加 affine（保留旧行为，默认）；
+-        # inverse_affine: 先逆 affine 再反标准化，严格还原输入。
++        # inverse_affine: 先逆 affine 再反标准化；接近零的 weight 使用带符号下限。
+         self.denorm_mode = str(denorm_mode or 'legacy').lower()
+         if self.denorm_mode not in {'legacy', 'inverse_affine'}:
+             raise ValueError(f"Unsupported denorm_mode: {denorm_mode}")
+@@ -166,7 +166,13 @@
+         if mode == 'denorm':
+             if self.denorm_mode == 'inverse_affine':
+                 if self.affine and not self.non_norm:
+-                    x = (x - self.bias) / self.weight
++                    # Undo affine before restoring window units. For |weight|
++                    # below 1e-5 use a sign-preserving floor (zero maps positive).
++                    # A zero affine weight loses information; the floor ensures
++                    # finite division, not an exact inverse at that singularity.
++                    sign = torch.where(self.weight >= 0, 1.0, -1.0)
++                    denominator = sign * self.weight.abs().clamp_min(1e-5)
++                    x = (x - self.bias) / denominator
+                 return x * self.std + self.mean
+             x = x * self.std + self.mean
+             if self.affine and not self.non_norm:

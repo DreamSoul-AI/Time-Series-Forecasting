@@ -1,0 +1,60 @@
+{
+  "status": "completed",
+  "started_at": "2026-10-05T02:18:27+08:00",
+  "launcher_pid": 1534,
+  "remote_directory": "/root/autodl-tmp/hh103_inverse_affine_20261005",
+  "baseline_directory": "/root/autodl-tmp/hh103_per_device_train_norm_20261003",
+  "baseline_pooled_nrmse": 0.5930510525555223,
+  "comparison": "from-scratch seed-2 E3a LOO; only internal denorm treatment changes",
+  "internal_denorm": "inverse_affine",
+  "formula": "((z - bias) / signed_max_abs_weight) * window_std + window_mean",
+  "divisor": "sign(weight) * max(abs(weight), 1e-5); sign(0)=+1",
+  "stability_note": "At zero weight the forward affine loses information; protection guarantees finite division, not exact invertibility there.",
+  "outer_normalization": "fixed per-device tail30 training mean/std; target history calibration only",
+  "time_encoding": "valid_tokens",
+  "seed": 2,
+  "batch_size": 64,
+  "learning_rate": 8e-06,
+  "max_epochs": 20,
+  "early_stop_patience": 10,
+  "pretrained_checkpoint": null,
+  "posttraining": false,
+  "tests_passed": 41,
+  "output_directory": "/root/autodl-tmp/hh103_inverse_affine_20261005/output/loo_hh103_inverse_affine",
+  "log": "/root/autodl-tmp/hh103_inverse_affine_20261005/logs/train.log",
+  "source_files_changed": [
+    "src/model/timemixer.py"
+  ],
+  "gpu_smoke": {
+    "status": "passed",
+    "optimizer_steps": 0,
+    "seed": 2,
+    "batch_size": 64,
+    "query_slots": 548,
+    "valid_queries": 5179,
+    "loss": 0.7494431734085083,
+    "grad_norm_before_clip": 77.75904083251953,
+    "denorm_modes": [
+      "inverse_affine",
+      "inverse_affine",
+      "inverse_affine",
+      "inverse_affine"
+    ],
+    "actual_scale0_denorm_called": true,
+    "parameters": 43665339,
+    "peak_cuda_memory_bytes": 8893135360
+  },
+  "finished_at": "2026-10-05T07:43:35+08:00",
+  "exit_code": 0,
+  "best_epoch": 9,
+  "actual_epochs": 19,
+  "normalized_test_metrics": {
+    "pooled_nrmse": 0.6072706217096376,
+    "macro_nrmse": 0.615747149093398,
+    "pooled_num_points": 62583,
+    "pooled_denominator": 62583,
+    "macro_num_devices": 8,
+    "macro_denominator": 8,
+    "excluded_devices": []
+  }
+}

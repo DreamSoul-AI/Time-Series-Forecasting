@@ -1,0 +1,22 @@
+{
+  "aligned_total": 62583,
+  "threshold": "raw abs(y-last)>0.5*device training std, known history only",
+  "scores": {
+    "last": {
+      "n": 11069,
+      "nrmse": 1.0126852830353756,
+      "raw_rmse": 13.267990474109743
+    },
+    "B": {
+      "n": 11069,
+      "nrmse": 0.8928275382118558,
+      "raw_rmse": 12.375428097976487
+    },
+    "change_only": {
+      "n": 11069,
+      "nrmse": 0.8634777628398963,
+      "raw_rmse": 11.977412606908098
+    }
+  },
+  "nrmse_improvement_over_B_percent": 3.2872838387961067
+}

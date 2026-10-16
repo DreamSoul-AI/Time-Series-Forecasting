@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "optimizer_steps": 0,
+  "seed": 2,
+  "batch_size": 64,
+  "query_slots": 548,
+  "valid_queries": 5179,
+  "loss": 0.7494431734085083,
+  "grad_norm_before_clip": 77.75904083251953,
+  "denorm_modes": [
+    "inverse_affine",
+    "inverse_affine",
+    "inverse_affine",
+    "inverse_affine"
+  ],
+  "actual_scale0_denorm_called": true,
+  "parameters": 43665339,
+  "peak_cuda_memory_bytes": 8893135360
+}

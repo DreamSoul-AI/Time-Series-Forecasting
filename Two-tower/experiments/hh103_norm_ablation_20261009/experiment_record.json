@@ -1,0 +1,131 @@
+{
+  "status": "completed",
+  "remote_directory": "/root/autodl-tmp/hh103_norm_ablation_20261009",
+  "baseline_directory": "/root/autodl-tmp/hh103_inverse_affine_20261005",
+  "started_at": "2026-10-10T02:47:26.921719+08:00",
+  "launcher_pid": 1616,
+  "execution": "sequential",
+  "arms": {
+    "no_internal": {
+      "status": "completed",
+      "started_at": "2026-10-10T02:47:26.922251+08:00",
+      "training_pid": 1620,
+      "training_exit_code": 0,
+      "evaluation_exit_code": 0,
+      "finished_at": "2026-10-10T08:27:42.991409+08:00"
+    },
+    "sample_device": {
+      "status": "completed",
+      "started_at": "2026-10-10T08:27:42.991872+08:00",
+      "training_pid": 8780,
+      "training_exit_code": 0,
+      "evaluation_exit_code": 0,
+      "finished_at": "2026-10-10T13:36:39.684648+08:00"
+    }
+  },
+  "external_fixed_normalization": "per-device training statistics, retained in both arms",
+  "internal_normalization": "disabled including affine and inverse",
+  "sample_device_normalization": {
+    "context_only": true,
+    "min_count": 2,
+    "sparse_fallback": "identity",
+    "constant_fallback": "mean-center and scale=1",
+    "positive_std_floor": 1e-05,
+    "loss_units": "fixed per-device training z-score after query-specific inverse"
+  },
+  "seed": 2,
+  "batch_size": 64,
+  "learning_rate": 8e-06,
+  "max_epochs": 20,
+  "patience": 10,
+  "posttraining": false,
+  "last_residual": false,
+  "tests_passed": 10,
+  "initial_state_sha256": "877335e463f14426d242c50e74cb76507216b90749280f371e2df72eef28a938",
+  "target_audit": {
+    "queries": 62583,
+    "no_context": 2548,
+    "singleton_context": 636,
+    "label_roundtrip_max_abs_error": 2.384185791015625e-07,
+    "query_order_sha256": "21483d7dddb78fd72f05fcadb7108adc708cc2e1341e7dd065d25b062e53c70e"
+  },
+  "verified_progress": {
+    "arm": "no_internal",
+    "epoch": 1,
+    "batch": 90,
+    "batches_per_epoch": 3455,
+    "batch_loss": 0.8171,
+    "gpu_utilization_percent": 99,
+    "gpu_memory_used_mib": 9776
+  },
+  "latest_progress": {
+    "checked_at": "2026-10-10T16:25:10.959726+08:00",
+    "arms": {
+      "no_internal": {
+        "completed_epochs": 20,
+        "best": {
+          "epoch": 10,
+          "train_loss": 0.6892974486658093,
+          "train_rmse": 0.8293777473519578,
+          "val_loss": 0.9486287547077871,
+          "val_rmse": 1.07070475104291,
+          "lr": 8e-06,
+          "epoch_time_sec": 1017.67,
+          "total_time_sec": 10184.72
+        },
+        "last": {
+          "epoch": 20,
+          "train_loss": 0.6591195015762373,
+          "train_rmse": 0.8109085063883479,
+          "val_loss": 0.9498716981263098,
+          "val_rmse": 1.0834975023934346,
+          "lr": 8e-07,
+          "epoch_time_sec": 1009.08,
+          "total_time_sec": 20282.71
+        },
+        "test": {
+          "pooled_nrmse": 0.5644460674309576,
+          "macro_nrmse": 0.5753308208616015,
+          "pooled_num_points": 62583,
+          "pooled_denominator": 62583,
+          "macro_num_devices": 8,
+          "macro_denominator": 8,
+          "excluded_devices": []
+        }
+      },
+      "sample_device": {
+        "completed_epochs": 18,
+        "best": {
+          "epoch": 8,
+          "train_loss": 0.7691192659472591,
+          "train_rmse": 0.8767603122634459,
+          "val_loss": 0.9092441603372042,
+          "val_rmse": 1.0374482843301946,
+          "lr": 8e-06,
+          "epoch_time_sec": 1024.51,
+          "total_time_sec": 8172.51
+        },
+        "last": {
+          "epoch": 18,
+          "train_loss": 0.7357457908121101,
+          "train_rmse": 0.8572464570737203,
+          "val_loss": 0.9126560963464506,
+          "val_rmse": 1.0426857909489535,
+          "lr": 8e-07,
+          "epoch_time_sec": 1018.93,
+          "total_time_sec": 18384.42
+        },
+        "test": {
+          "pooled_nrmse": 0.5583548889088914,
+          "macro_nrmse": 0.5625638805274371,
+          "pooled_num_points": 62583,
+          "pooled_denominator": 62583,
+          "macro_num_devices": 8,
+          "macro_denominator": 8,
+          "excluded_devices": []
+        }
+      }
+    }
+  },
+  "finished_at": "2026-10-10T13:36:39.685221+08:00"
+}

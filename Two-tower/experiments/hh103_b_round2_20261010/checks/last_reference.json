@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "num_prediction_rows": 62583,
+  "raw": {
+    "rmse": 6.3242483398931135,
+    "mae": 3.7142871838188793,
+    "num_points": 62583,
+    "denominator": 62583
+  },
+  "normalized": {
+    "pooled_nrmse": 0.48467633016961614,
+    "macro_nrmse": 0.4976537038613581,
+    "pooled_num_points": 62583,
+    "pooled_denominator": 62583,
+    "macro_num_devices": 8,
+    "macro_denominator": 8,
+    "excluded_devices": []
+  },
+  "pooled_normalized_rmse": 0.48467633016961614,
+  "macro_normalized_rmse": 0.4976537038613581,
+  "per_device": {
+    "hh103:LS001": {
+      "num_queries": 5034,
+      "train_count": 1698,
+      "train_mean": 4.070671378091865,
+      "train_std": 4.012166379221056,
+      "raw_rmse": 2.2736226557737163,
+      "raw_mae": 1.7359664563295336,
+      "normalized_eligible": true,
+      "nrmse": 0.5666820467737256,
+      "normalized_num_queries": 5034
+    },
+    "hh103:LS002": {
+      "num_queries": 5633,
+      "train_count": 1733,
+      "train_mean": 7.813040969417211,
+      "train_std": 7.376739587655254,
+      "raw_rmse": 3.065570304660777,
+      "raw_mae": 2.259103547144842,
+      "normalized_eligible": true,
+      "nrmse": 0.41557252607790496,
+      "normalized_num_queries": 5633
+    },
+    "hh103:LS003": {
+      "num_queries": 7989,
+      "train_count": 2781,
+      "train_mean": 23.280474649406685,
+      "train_std": 15.762431151472581,
+      "raw_rmse": 6.813227018836769,
+      "raw_mae": 4.551308345042625,
+      "normalized_eligible": true,
+      "nrmse": 0.43224468061833554,
+      "normalized_num_queries": 7989
+    },
+    "hh103:LS004": {
+      "num_queries": 7721,
+      "train_count": 2754,
+      "train_mean": 21.560275962236737,
+      "train_std": 15.379117189560503,
+      "raw_rmse": 7.028578777156572,
+      "raw_mae": 4.733061056405116,
+      "normalized_eligible": true,
+      "nrmse": 0.457020951887124,
+      "normalized_num_queries": 7721
+    },
+    "hh103:LS005": {
+      "num_queries": 15162,
+      "train_count": 5205,
+      "train_mean": 12.893563880883766,
+      "train_std": 9.449141221061511,
+      "raw_rmse": 4.027058354591526,
+      "raw_mae": 2.8507845535407337,
+      "normalized_eligible": true,
+      "nrmse": 0.4261824710181576,
+      "normalized_num_queries": 15162
+    },
+    "hh103:LS007": {
+      "num_queries": 10630,
+      "train_count": 3392,
+      "train_mean": 16.66214622641507,
+      "train_std": 12.254100434923169,
+      "raw_rmse": 6.021719594256653,
+      "raw_mae": 4.076218456142704,
+      "normalized_eligible": true,
+      "nrmse": 0.49140445895932533,
+      "normalized_num_queries": 10630
+    },
+    "hh103:LS008": {
+      "num_queries": 4626,
+      "train_count": 711,
+      "train_mean": 58.71870604782001,
+      "train_std": 17.458801866146356,
+      "raw_rmse": 12.536010058256453,
+      "raw_mae": 4.95703787005829,
+      "normalized_eligible": true,
+      "nrmse": 0.7180338120775924,
+      "normalized_num_queries": 4626
+    },
+    "hh103:LS009": {
+      "num_queries": 5788,
+      "train_count": 2307,
+      "train_mean": 19.976159514520976,
+      "train_std": 15.524156390324453,
+      "raw_rmse": 7.359826865206363,
+      "raw_mae": 4.940813379610664,
+      "normalized_eligible": true,
+      "nrmse": 0.4740886834786997,
+      "normalized_num_queries": 5788
+    }
+  },
+  "query_identity_hash": "6de47f4a930aaa4b5f76efb375b031393fa3d5980da0bb8ce6e70242c3d629ed",
+  "context_definition": "Actual selected Context; latest timestamp, ties use last position; fallback fixed device train mean",
+  "missing_history_queries": 2548
+}

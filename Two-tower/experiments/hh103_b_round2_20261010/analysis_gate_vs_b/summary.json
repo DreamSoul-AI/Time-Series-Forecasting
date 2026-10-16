@@ -1,0 +1,48 @@
+{
+  "checkpoint_epoch": 1,
+  "B_checkpoint_epoch": 8,
+  "rows": 62583,
+  "has_history": 60035,
+  "fixed_probability_threshold": 0.5,
+  "raw_label_threshold_train_sigma": 0.25,
+  "scores": {
+    "last": {
+      "pooled_nrmse": 0.4846763301378237,
+      "macro_nrmse": 0.49765370384276886,
+      "raw_rmse": 6.324248339677767,
+      "raw_mae": 3.714287183555358
+    },
+    "B": {
+      "pooled_nrmse": 0.5583548888541058,
+      "macro_nrmse": 0.5625638804939611,
+      "raw_rmse": 7.53284331057208,
+      "raw_mae": 4.864572438880274
+    },
+    "joint_regression": {
+      "pooled_nrmse": 0.6419298913707603,
+      "macro_nrmse": 0.6459157477291246,
+      "raw_rmse": 8.293338716472421,
+      "raw_mae": 5.727834085691044
+    },
+    "gated": {
+      "pooled_nrmse": 0.5396387521805688,
+      "macro_nrmse": 0.5528148900625538,
+      "raw_rmse": 7.083070015533571,
+      "raw_mae": 4.356444984501591
+    }
+  },
+  "confusion": {
+    "tp": 13509,
+    "tn": 18993,
+    "fp": 16561,
+    "fn": 10972
+  },
+  "accuracy": 0.5413841925543433,
+  "always_unchanged_accuracy": 0.5922212042974931,
+  "regression_beats_last_fraction": 0.33024069292912467,
+  "selected_lower_error_fraction": 0.542600149912551,
+  "retrospective_oracle_nrmse": 0.41988067557039016,
+  "query_identity_hash": "3e8f779e47f3c26353db82ad948fa18a210aa61dd24628decafcb6f6ea7d8c97",
+  "inference_seconds": 34.84174609184265,
+  "caveat": "Compare deployed best checkpoints: joint chosen by gated source-val RMSE at epoch1, B chosen at epoch8. Does not isolate BCE effect from epoch selection. Oracle uses test labels and is NOT deployable."
+}

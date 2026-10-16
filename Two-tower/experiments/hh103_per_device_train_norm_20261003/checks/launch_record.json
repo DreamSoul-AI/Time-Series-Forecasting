@@ -1,0 +1,63 @@
+{
+  "status": "completed",
+  "started_at": "2026-10-04T10:50:22+08:00",
+  "launcher_pid": 1416,
+  "training_pid": 1488,
+  "remote_directory": "/root/autodl-tmp/hh103_per_device_train_norm_20261003",
+  "launch_method": "nohup bash wrapper; run_training.sh; records exit_code and finished_at",
+  "gpu": "NVIDIA vGPU-32GB",
+  "gpu_count": 1,
+  "gpu_sample_interval": "2026-10-04 10:51:00–10:51:19 +08:00",
+  "gpu_utilization_percent_samples": [
+    98,
+    97,
+    99,
+    97,
+    98,
+    97,
+    99,
+    99,
+    97,
+    98
+  ],
+  "gpu_memory_used_mib": 9778,
+  "gpu_memory_total_mib": 32760,
+  "verified_progress": {
+    "epoch": 1,
+    "batch": 210,
+    "batches_per_epoch": 3455,
+    "latest_batch_loss": 0.796
+  },
+  "train_samples": 221114,
+  "val_samples": 33739,
+  "test_samples": 2311,
+  "verified_normalization": "per_device",
+  "verified_time_feature_scale_mode": "valid_tokens",
+  "verified_timemixer_denorm_mode": "legacy",
+  "additional_runs_launched": 0,
+  "parallel_decision": "Keep one run: observed GPU utilization 97–99%; spare VRAM alone does not justify concurrency.",
+  "startup_warning": "Inherited OMP_NUM_THREADS=0 and MKL_NUM_THREADS=0 caused libgomp warning. Training proceeded with finite losses and high GPU utilization; no environment or scientific configuration changed mid-run.",
+  "logs": [
+    "logs/train.log",
+    "logs/launcher.log",
+    "logs/launcher.pid",
+    "logs/started_at.txt"
+  ],
+  "completion_files": [
+    "logs/exit_code.txt",
+    "logs/finished_at.txt"
+  ],
+  "finished_at": "2026-10-04T15:25:27+08:00",
+  "exit_code": 0,
+  "actual_epochs": 16,
+  "best_epoch": 6,
+  "offline_score": {
+    "pooled_nrmse": 0.5930510525555223,
+    "macro_nrmse": 0.6035886647601185,
+    "pooled_num_points": 62583,
+    "pooled_denominator": 62583,
+    "macro_num_devices": 8,
+    "macro_denominator": 8,
+    "excluded_devices": []
+  }
+}

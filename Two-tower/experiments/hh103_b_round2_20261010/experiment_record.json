@@ -1,0 +1,77 @@
+{
+  "status": "completed",
+  "training_started": true,
+  "base": "B: /root/autodl-tmp/hh103_norm_ablation_20261009/configs/sample_device.yml",
+  "prepared": [
+    "independent source snapshot",
+    "query-device last helper",
+    "2 last-helper behavioral tests passed",
+    "exact query-set last baseline audit passed"
+  ],
+  "pending": [],
+  "old_train_statistics": {
+    "source": "/root/serverC_two_tower/output/exp_g1_heldout_20260826/change_only/train_split_delta_stats.json",
+    "exact_unchanged_fraction": 0.18441764942713423,
+    "delta_le_025_fraction": 0.6122361950408695
+  },
+  "residual_units": "Residual output multiplied by sample-device std only, no sample-device mean; add last in fixed training-z units before MSE.",
+  "confirmed": {
+    "change_threshold_train_sigma": 0.25,
+    "classification_weight": 1.0,
+    "gate_probability": 0.5,
+    "regression_scope": "all",
+    "missing_history_classification": "exclude from BCE and use regression",
+    "residual_missing_history_baseline": "device training mean",
+    "training": "from scratch seed2 batch64 max20 epochs",
+    "label_units": "raw readings, compared against 0.25 times fixed per-device training std"
+  },
+  "checks": {
+    "behavioral_tests": 7,
+    "gpu_batch64_forward_backward": "passed both arms, zero production optimizer steps",
+    "tiny_training_export_smoke": "passed both arms",
+    "shared_initial_weights_identical_to_B": true,
+    "test_query_count": 62583
+  },
+  "launch": {
+    "status": "running",
+    "pid": 16773,
+    "started_at": "2026-10-10T16:46:44.153712+08:00",
+    "execution": "sequential",
+    "arms": {
+      "classification_gate": {
+        "status": "training",
+        "started_at": "2026-10-10T16:46:44.154274+08:00",
+        "training_pid": 16776
+      },
+      "last_residual": {
+        "status": "queued"
+      }
+    }
+  },
+  "latest_status": {
+    "status": "completed",
+    "pid": 16773,
+    "started_at": "2026-10-10T16:46:44.153712+08:00",
+    "execution": "sequential",
+    "arms": {
+      "classification_gate": {
+        "status": "completed",
+        "started_at": "2026-10-10T16:46:44.154274+08:00",
+        "training_pid": 16776,
+        "training_exit_code": 0,
+        "evaluation_exit_code": 0,
+        "finished_at": "2026-10-10T19:59:07.408226+08:00"
+      },
+      "last_residual": {
+        "status": "completed",
+        "started_at": "2026-10-10T19:59:07.408824+08:00",
+        "training_pid": 20826,
+        "training_exit_code": 0,
+        "evaluation_exit_code": 0,
+        "finished_at": "2026-10-11T01:43:44.467504+08:00"
+      }
+    },
+    "finished_at": "2026-10-11T01:43:44.468344+08:00"
+  },
+  "finished_at": "2026-10-11T01:43:44.468344+08:00"
+}

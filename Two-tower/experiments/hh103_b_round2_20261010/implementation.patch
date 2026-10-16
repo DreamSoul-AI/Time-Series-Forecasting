@@ -1,0 +1,467 @@
+diff -ruN -x __pycache__ -x '*.pyc' original/src/casas/data_module.py src/casas/data_module.py
+--- original/src/casas/data_module.py	2026-10-10 02:42:16.371855300 +0800
++++ src/casas/data_module.py	2026-10-10 16:41:31.852410078 +0800
+@@ -54,6 +54,9 @@
+         for key in ("mask_binary", "mask_count", "mask_tte", "mask_reg", "loss_mask"):
+             if key in output:
+                 output[key] = F.pad(output[key], (0, pad_len), value=False)
++        if "target_change" in output:
++            output["target_change"] = F.pad(output["target_change"], (0, 0, 0, pad_len), value=0.0)
++            output["mask_change"] = F.pad(output["mask_change"], (0, pad_len), value=False)
+         # context 归一化的逐 query 统计：padding 位补 (0, 1, False)。
+         if "query_norm_mean" in output:
+             output["query_norm_mean"] = F.pad(output["query_norm_mean"], (0, pad_len), value=0.0)
+diff -ruN -x __pycache__ -x '*.pyc' original/src/casas/dataset.py src/casas/dataset.py
+--- original/src/casas/dataset.py	2026-10-10 02:42:18.993542400 +0800
++++ src/casas/dataset.py	2026-10-10 16:41:31.851793527 +0800
+@@ -37,6 +37,8 @@
+     # 事件排列方式：time/global_time 保持全局时间序；device_block 按设备分成连续 block。
+     # capped 和 uncapped 路径都只改变顺序，不改变已经选中的事件集合。
+     per_device_event_order: str = "time"
++    emit_last_change_targets: bool = False
++    change_threshold_train_sigma: float = 0.25
+     binary_threshold: float = 0.0
+     seed: Optional[int] = None
+     value_key: str = "d_value"
+@@ -185,6 +187,9 @@
+             query_time = self.timestamps[query_indices]
+             targets = self._build_targets(query_indices)
+ 
++        if self.cfg.emit_last_change_targets:
++            targets.update(self._build_last_change_targets(context_indices, query_indices))
++
+         norm_extra = None
+         if self.context_normalization:
+             context_value, norm_extra = self._apply_context_normalization(
+@@ -213,6 +218,38 @@
+             sample.update({k: torch.from_numpy(v) for k, v in norm_extra.items()})
+         return sample
+ 
++    def _build_last_change_targets(self, context_indices, query_indices):
++        """Labels in RAW reading units, using fixed device-training std, never sample std.
++
++        Last uses only the actually selected Context; timestamp ties choose the last
++        Context position, matching query_last in the model. Missing history is masked.
++        """
++        if not self.value_stats_by_sensor:
++            raise ValueError("Last-change labels require fixed per-device training statistics")
++        last = {}
++        for idx in context_indices:
++            if idx < 0:
++                continue
++            sid = int(self.sensor_indices[idx])
++            if sid not in last or self.timestamps[idx] >= self.timestamps[last[sid]]:
++                last[sid] = idx
++        inverse_vocab = {v: k for k, v in self.sensor_vocab.items()}
++        label = np.zeros((len(query_indices), 1), dtype=np.float32)
++        valid = np.zeros(len(query_indices), dtype=np.bool_)
++        for j, idx in enumerate(query_indices):
++            if idx < 0:
++                continue
++            sid = int(self.sensor_indices[idx])
++            if sid not in last:
++                continue
++            std = float(self.value_stats_by_sensor[inverse_vocab[sid]][1])
++            if not np.isfinite(std) or std <= 0:
++                raise ValueError("Invalid training std for change labels")
++            delta_raw = abs(float(self.raw_values[idx, 0]) - float(self.raw_values[last[sid], 0]))
++            label[j, 0] = delta_raw > self.cfg.change_threshold_train_sigma * std
++            valid[j] = True
++        return {"target_change": label, "mask_change": valid}
++
+     # ------------------------------------------------------------------
+     # context 归一化（2026-09-24 严格协议）
+     # ------------------------------------------------------------------
+@@ -875,6 +912,8 @@
+         "mask_reg": mask_reg,
+         "loss_mask": loss_mask,
+     }
++    if all("target_change" in b for b in batch):
++        out["target_change"], out["mask_change"] = pad_targets("target_change", "mask_change")
+     # context 归一化的逐 query 统计（有则全 batch 都有）；padding 位补 (0, 1, False)。
+     if all("query_norm_mean" in b for b in batch):
+         q_mean, _ = pad_sequence([b["query_norm_mean"] for b in batch], pad_value=0.0)
+diff -ruN -x __pycache__ -x '*.pyc' original/src/casas/dual_tower_model.py src/casas/dual_tower_model.py
+--- original/src/casas/dual_tower_model.py	2026-10-10 02:43:45.010846600 +0800
++++ src/casas/dual_tower_model.py	2026-10-10 16:41:31.857365369 +0800
+@@ -49,6 +49,8 @@
+     timemixer_denorm_mode: str = 'legacy'  # legacy | inverse_affine
+     timemixer_internal_normalization: bool = True
+     sample_device_normalization: bool = False
++    last_strategy: str = "none"
++    change_gate_probability: float = 0.5
+     tfmixer_num_freqs: int = 32
+     tfmixer_npatch: int = 16
+     tfmixer_te_dim: int = 8
+@@ -2347,6 +2349,20 @@
+             nn.init.zeros_(last_linear.bias)
+             self.query_tower_output_head = head
+ 
++        self.change_head = None
++        if cfg.last_strategy not in {"none", "classification_gate", "last_residual"}:
++            raise ValueError("Unknown last_strategy")
++        if cfg.last_strategy != "none":
++            if (not cfg.sample_device_normalization or cfg.timemixer_internal_normalization
++                    or self.prediction_mode != "query_decoder"
++                    or self.query_decoder_mode != "metadata_attention_hypernetwork"
++                    or cfg.context_backbone != "timemixer_full"):
++                raise ValueError("Last ablations require B's sample-device E3a configuration")
++        if cfg.last_strategy == "classification_gate":
++            # Append after ALL base modules and preserve the shared RNG stream.
++            with torch.random.fork_rng(devices=[]):
++                self.change_head = nn.Linear(cfg.d_model, 1)
++
+     def _cross_attention_temporal_hidden(
+         self,
+         context_hidden: torch.Tensor,
+@@ -2909,6 +2925,7 @@
+         context_time: Optional[torch.Tensor] = None,
+         context_value: Optional[torch.Tensor] = None,
+         anchor_time: Optional[torch.Tensor] = None,
++        return_hidden: bool = False,
+     ) -> torch.Tensor:
+         """Bridge decoder experiments D1-D3 around the TimeMixer scale-0 decoder."""
+         if self.cfg.context_backbone != 'timemixer_full':
+@@ -3091,7 +3108,8 @@
+             if self.query_tower_output_head is not None:
+                 # F1o：query 表征加性进入输出，与检索读出同处归一化空间后一起 denorm。
+                 prediction = prediction + self.query_tower_output_head(query_vec)
+-            return self.context_tower.denormalize_prediction(prediction)
++            prediction = self.context_tower.denormalize_prediction(prediction)
++            return (prediction, decoded_hidden) if return_hidden else prediction
+         if self.query_decoder_mode == 'f0_aux_select_gated':
+             if (
+                 self.ca_aux_gate is None
+@@ -3234,7 +3252,12 @@
+         from .sample_device_normalization import normalize_context, restore_queries
+         normalized_batch, stats = normalize_context(batch, self.cfg.num_sensors)
+         outputs = self._forward_core(normalized_batch)
+-        outputs["prediction"] = restore_queries(outputs["prediction"], batch, stats)
++        if self.cfg.last_strategy == "none":
++            outputs["prediction"] = restore_queries(outputs["prediction"], batch, stats)
++        else:
++            from .last_prediction import apply_last_strategy
++            outputs = apply_last_strategy(outputs, batch, stats, self.cfg.num_sensors,
++                                          self.cfg.last_strategy, self.cfg.change_gate_probability)
+         # The unused fixed-slot head has no guaranteed query-device alignment.
+         if "timemixer_predicted_steps" in outputs:
+             outputs["sample_normalized_timemixer_predicted_steps"] = outputs.pop(
+@@ -3428,7 +3451,12 @@
+                 context_time=context_outputs.get('context_token_time', batch.get('context_time')),
+                 context_value=context_outputs.get('context_token_value', batch.get('context_value')),
+                 anchor_time=anchor_time,
++                return_hidden=self.change_head is not None,
+             )
++            extra = {}
++            if self.change_head is not None:
++                prediction, decoded_hidden = prediction
++                extra["change_logits"] = self.change_head(decoded_hidden)
+             if query_mask is not None:
+                 prediction = prediction.masked_fill(query_mask.unsqueeze(-1), 0.0)
+             return {
+@@ -3437,6 +3465,7 @@
+                 'context_hidden': context_hidden,
+                 'query_vec': query_vec,
+                 'interaction': None,
++                **extra,
+                 'timemixer_predicted_steps': base_prediction,
+             }
+ 
+diff -ruN -x __pycache__ -x '*.pyc' original/src/casas/last_prediction.py src/casas/last_prediction.py
+--- original/src/casas/last_prediction.py	1970-01-01 08:00:00.000000000 +0800
++++ src/casas/last_prediction.py	2026-10-10 16:43:23.288326025 +0800
+@@ -0,0 +1,126 @@
++"""Query-device last values from the exact selected Context, in fixed train-z units."""
++from typing import NamedTuple
++import torch
++
++
++class QueryLast(NamedTuple):
++    value: torch.Tensor  # [B,Q,1], zero (= device training mean) if unavailable
++    has_history: torch.Tensor  # [B,Q]
++    context_index: torch.Tensor  # [B,Q], -1 if unavailable
++
++
++def query_last(batch: dict, num_sensors: int) -> QueryLast:
++    """Latest timestamp, breaking ties by last Context position; never reads labels."""
++    x = batch['context_value'].squeeze(-1)
++    ids = batch['context_sensor'].long()
++    times = batch['context_time']
++    if times.ndim == 3:
++        times = times.squeeze(-1)
++    valid = torch.ones_like(ids, dtype=torch.bool)
++    if batch.get('context_mask') is not None:
++        valid = ~batch['context_mask'].bool()
++    qids = batch['query_sensor'].long()
++    qvalid = torch.ones_like(qids, dtype=torch.bool)
++    if batch.get('query_mask') is not None:
++        qvalid = ~batch['query_mask'].bool()
++    safe_ids = ids.masked_fill(~valid, 0)
++    safe_qids = qids.masked_fill(~qvalid, 0)
++    with torch.no_grad():
++        if x.shape[1] == 0:
++            return QueryLast(x.new_zeros((*qids.shape, 1)), torch.zeros_like(qvalid),
++                             torch.full_like(qids, -1))
++        t = times.double().masked_fill(~valid, -torch.inf)
++        latest = t.new_full((x.shape[0], num_sensors), -torch.inf)
++        latest.scatter_reduce_(1, safe_ids, t, reduce='amax', include_self=True)
++        pos = torch.arange(x.shape[1], device=x.device).expand_as(ids)
++        eligible = valid & (t == latest.gather(1, safe_ids))
++        pos = pos.masked_fill(~eligible, -1)
++        last_index = ids.new_full((x.shape[0], num_sensors), -1)
++        last_index.scatter_reduce_(1, safe_ids, pos, reduce='amax', include_self=True)
++        selected = last_index.gather(1, safe_qids).masked_fill(~qvalid, -1)
++        has = selected >= 0
++        value = x.gather(1, selected.clamp_min(0)).masked_fill(~has, 0)
++        return QueryLast(value.unsqueeze(-1), has, selected)
++
++
++def apply_last_strategy(outputs, batch, stats, num_sensors, strategy, gate_probability=0.5):
++    """Restore model outputs into fixed training-z units without using labels."""
++    from .sample_device_normalization import restore_queries
++    last = query_last(batch, num_sensors)
++    outputs["last_value"] = last.value
++    outputs["has_last"] = last.has_history
++    if strategy == "last_residual":
++        ids = batch["query_sensor"].long().masked_fill(batch["query_mask"], 0)
++        scale = stats.std.gather(1, ids).unsqueeze(-1)
++        outputs["residual_prediction"] = outputs["prediction"] * scale
++        outputs["prediction"] = last.value + outputs["residual_prediction"]
++    elif strategy == "classification_gate":
++        regression = restore_queries(outputs["prediction"], batch, stats)
++        outputs["regression_prediction"] = regression
++        outputs["change_probability"] = outputs["change_logits"].sigmoid()
++        use_last = last.has_history.unsqueeze(-1) & (outputs["change_probability"] <= gate_probability)
++        outputs["prediction"] = torch.where(use_last, last.value, regression)
++    else:
++        raise ValueError(strategy)
++    outputs["prediction"] = outputs["prediction"].masked_fill(batch["query_mask"].unsqueeze(-1), 0.)
++    return outputs
++
++
++def forecast_loss(outputs, batch, criterion):
++    """Regression trains on ALL valid queries, independently of the hard gate."""
++    preds = {"reg": outputs.get("regression_prediction", outputs["prediction"])}
++    targets = {"target_reg": batch["target_reg"]}
++    masks = {"mask_reg": batch["mask_reg"]}
++    if "change_logits" in outputs:
++        preds["logits_bin"] = outputs["change_logits"]
++        targets["target_binary"] = batch["target_change"]
++        masks["mask_binary"] = batch["mask_change"] & batch["mask_reg"] & outputs["has_last"]
++    return criterion(preds, targets, masks)
++
++
++class ForecastDiagnostics:
++    """Query-weighted MSE/BCE and confusion counts, separate from legacy batch-mean loss."""
++    def __init__(self):
++        self.n = self.nc = 0
++        self.sse = self.last_sse = self.bce = self.final_sse = 0.
++        self.groups = {}
++        self.tp = self.tn = self.fp = self.fn = 0
++
++    def update(self, outputs, batch, losses):
++        with torch.no_grad():
++            mask = batch["mask_reg"].bool()
++            n = int(mask.sum())
++            self.n += n
++            self.final_sse += float((outputs['prediction'][mask]-batch['target_reg'][mask]).square().sum())
++            if 'target_change' in batch and 'has_last' in outputs:
++                known = batch['mask_change'] & mask
++                changed = batch['target_change'].squeeze(-1).bool()
++                for name, m in [('changed', known & changed), ('unchanged', known & ~changed),
++                                ('no_history', mask & ~outputs['has_last'])]:
++                    g = self.groups.setdefault(name, dict(n=0, sse=0., last_sse=0.))
++                    g['n'] += int(m.sum())
++                    g['sse'] += float((outputs['prediction'][m]-batch['target_reg'][m]).square().sum())
++                    g['last_sse'] += float((outputs['last_value'][m]-batch['target_reg'][m]).square().sum())
++            self.sse += float(losses[3].detach()) * n
++            if "last_value" in outputs:
++                self.last_sse += float((outputs["last_value"][mask] - batch["target_reg"][mask]).square().sum())
++            if "change_logits" in outputs:
++                m = mask & batch["mask_change"] & outputs["has_last"]
++                self.nc += int(m.sum())
++                self.bce += float(losses[0].detach()) * int(m.sum())
++                p = outputs["change_probability"].squeeze(-1)[m] > .5
++                t = batch["target_change"].squeeze(-1)[m].bool()
++                self.tp += int((p & t).sum()); self.tn += int((~p & ~t).sum())
++                self.fp += int((p & ~t).sum()); self.fn += int((~p & t).sum())
++
++    def result(self):
++        out = {"regression_mse": self.sse / max(self.n, 1), "last_rmse": (self.last_sse / max(self.n, 1)) ** .5,
++               "valid_queries": self.n, "final_prediction_rmse": (self.final_sse/max(self.n,1))**.5,
++               "groups": {k:dict(n=v['n'], rmse=(v['sse']/max(v['n'],1))**.5,
++                                  last_rmse=(v['last_sse']/max(v['n'],1))**.5) for k,v in self.groups.items()}}
++        if self.nc:
++            out.update(bce=self.bce/self.nc, classification_queries=self.nc,
++                       change_accuracy=(self.tp+self.tn)/self.nc, change_precision=self.tp/max(self.tp+self.fp,1),
++                       change_recall=self.tp/max(self.tp+self.fn,1), true_change_fraction=(self.tp+self.fn)/self.nc,
++                       tp=self.tp,tn=self.tn,fp=self.fp,fn=self.fn)
++        return out
+diff -ruN -x __pycache__ -x '*.pyc' original/src/train.py src/train.py
+--- original/src/train.py	2026-10-10 02:43:45.012094000 +0800
++++ src/train.py	2026-10-10 16:43:23.288827419 +0800
+@@ -199,6 +199,8 @@
+         query_per_device_cap=qc.get('query_per_device_cap', None),
+         per_device_event_order=qc.get('per_device_event_order', 'time'),
+         group_key=qc.get('group_key', None),
++        emit_last_change_targets=bool(qc.get('emit_last_change_targets', False)),
++        change_threshold_train_sigma=float(qc.get('change_threshold_train_sigma', 0.25)),
+         anchor_context_sensors=qc.get('anchor_context_sensors', None),
+     )
+     return apply_task_config(cfg, query_cfg)
+@@ -243,6 +245,8 @@
+     dual_cfg = DualTowerConfig(
+         timemixer_internal_normalization=bool(model_cfg.get("timemixer_internal_normalization", True)),
+         sample_device_normalization=bool(model_cfg.get("sample_device_normalization", False)),
++        last_strategy=str(model_cfg.get("last_strategy", "none")),
++        change_gate_probability=float(model_cfg.get("change_gate_probability", 0.5)),
+         num_sensors=model_cfg.get('num_sensors', 16),
+         d_model=model_cfg.get('d_model', 64),
+         pred_len=model_cfg.get('pred_len', 96),
+@@ -411,6 +415,8 @@
+     return True
+ 
+ 
++from casas.last_prediction import forecast_loss, ForecastDiagnostics
++
+ def train_one_epoch(model, dataloader, optimizer, criterion, device, epoch: int):
+     """训练一个 epoch"""
+     model.train()
+@@ -418,6 +424,7 @@
+     num_batches = 0
+     total_squared_error = 0.0
+     total_valid_values = 0
++    diagnostics = ForecastDiagnostics()
+     start_time = time.time()
+ 
+     for batch_idx, batch in enumerate(dataloader):
+@@ -434,10 +441,8 @@
+ 
+         # 计算损失 - 使用字典格式
+         if target_reg is not None:
+-            preds = {"reg": prediction}
+-            targets = {"target_reg": target_reg}
+-            masks = {"mask_reg": mask_reg} if mask_reg is not None else {}
+-            loss, loss_items = criterion(preds, targets, masks)
++            loss, loss_items = forecast_loss(outputs, batch, criterion)
++            diagnostics.update(outputs, batch, loss_items)
+         else:
+             continue
+ 
+@@ -470,6 +475,7 @@
+     avg_loss = total_loss / max(num_batches, 1)
+     train_rmse = math.sqrt(total_squared_error / total_valid_values) if total_valid_values > 0 else float("nan")
+     return {
++        **diagnostics.result(),
+         "loss": avg_loss,
+         "rmse": train_rmse,
+     }
+@@ -482,6 +488,7 @@
+     num_batches = 0
+     total_squared_error = 0.0
+     total_valid_values = 0
++    diagnostics = ForecastDiagnostics()
+ 
+     with torch.no_grad():
+         for batch in dataloader:
+@@ -495,10 +502,8 @@
+             mask_reg = batch.get('mask_reg')
+ 
+             if target_reg is not None:
+-                preds = {"reg": prediction}
+-                targets = {"target_reg": target_reg}
+-                masks = {"mask_reg": mask_reg} if mask_reg is not None else {}
+-                loss, loss_items = criterion(preds, targets, masks)
++                loss, loss_items = forecast_loss(outputs, batch, criterion)
++                diagnostics.update(outputs, batch, loss_items)
+                 total_loss += loss.item()
+                 num_batches += 1
+ 
+@@ -515,6 +520,7 @@
+     avg_loss = total_loss / max(num_batches, 1)
+     val_rmse = math.sqrt(total_squared_error / total_valid_values) if total_valid_values > 0 else float("nan")
+     return {
++        **diagnostics.result(),
+         "loss": avg_loss,
+         "rmse": val_rmse,
+     }
+@@ -531,6 +537,8 @@
+     norm_means = []
+     norm_stds = []
+     norm_fallbacks = []
++    diagnostics = ForecastDiagnostics()
++    diagnostic_criterion = MultiTaskLoss(LossConfig(binary_weight=1., reg_weight=1., regression_type='mse'))
+ 
+     with torch.no_grad():
+         for batch in dataloader:
+@@ -545,6 +553,9 @@
+ 
+             if target_reg is None:
+                 continue
++            if model.cfg.last_strategy != 'none':
++                _, components = forecast_loss(outputs, batch, diagnostic_criterion)
++                diagnostics.update(outputs, batch, components)
+ 
+             if mask_reg is not None:
+                 valid_mask = mask_reg
+@@ -576,6 +587,8 @@
+         return [], [], {}
+ 
+     metadata = {}
++    if model.cfg.last_strategy != 'none':
++        metadata['last_strategy_diagnostics'] = diagnostics.result()
+     if query_times:
+         metadata["query_times"] = torch.cat(query_times).tolist()
+     if device_ids:
+@@ -612,6 +625,9 @@
+     if not predictions:
+         return None
+ 
++    if 'last_strategy_diagnostics' in metadata:
++        with (output_dir / f'{prefix}_last_diagnostics.json').open('w') as f:
++            json.dump(metadata['last_strategy_diagnostics'], f, indent=2)
+     sensor_indices = metadata.get('device_ids')
+     norm_kwargs = {}
+     if metadata.get('norm_means') is not None:
+@@ -837,6 +853,10 @@
+             'timemixer_pred_len': model_cfg_runtime.get('timemixer_pred_len', 0),
+             'timemixer_internal_normalization': model_cfg_runtime.get('timemixer_internal_normalization', True),
+             'sample_device_normalization': model_cfg_runtime.get('sample_device_normalization', False),
++            'last_strategy': model_cfg_runtime.get('last_strategy', 'none'),
++            'change_gate_probability': model_cfg_runtime.get('change_gate_probability', 0.5),
++            'change_threshold_train_sigma': cfg.get('query_config', {}).get('change_threshold_train_sigma', 0.25),
++            'change_loss_weight': cfg.get('loss', {}).get('binary_weight', 0.0),
+             'timemixer_denorm_mode': model_cfg_runtime.get(
+                 'timemixer_denorm_mode', 'legacy'
+             ),
+@@ -907,6 +927,10 @@
+             'timemixer_pred_len': model_cfg_runtime.get('timemixer_pred_len', 0),
+             'timemixer_internal_normalization': model_cfg_runtime.get('timemixer_internal_normalization', True),
+             'sample_device_normalization': model_cfg_runtime.get('sample_device_normalization', False),
++            'last_strategy': model_cfg_runtime.get('last_strategy', 'none'),
++            'change_gate_probability': model_cfg_runtime.get('change_gate_probability', 0.5),
++            'change_threshold_train_sigma': cfg.get('query_config', {}).get('change_threshold_train_sigma', 0.25),
++            'change_loss_weight': cfg.get('loss', {}).get('binary_weight', 0.0),
+             'timemixer_denorm_mode': model_cfg_runtime.get(
+                 'timemixer_denorm_mode', 'legacy'
+             ),
+@@ -993,6 +1017,8 @@
+             'epoch_time_sec': round(epoch_time, 2),
+             'total_time_sec': round(total_time, 2),
+         }
++        epoch_data.update({f"train_{k}": v for k, v in train_metrics.items() if k not in {"loss", "rmse"}})
++        epoch_data.update({f"val_{k}": v for k, v in val_metrics.items() if k not in {"loss", "rmse"}})
+         training_history['epochs'].append(epoch_data)
+ 
+         # 保存 CSV
+@@ -1105,6 +1131,10 @@
+             'timemixer_pred_len': model_cfg_runtime.get('timemixer_pred_len', 0),
+             'timemixer_internal_normalization': model_cfg_runtime.get('timemixer_internal_normalization', True),
+             'sample_device_normalization': model_cfg_runtime.get('sample_device_normalization', False),
++            'last_strategy': model_cfg_runtime.get('last_strategy', 'none'),
++            'change_gate_probability': model_cfg_runtime.get('change_gate_probability', 0.5),
++            'change_threshold_train_sigma': cfg.get('query_config', {}).get('change_threshold_train_sigma', 0.25),
++            'change_loss_weight': cfg.get('loss', {}).get('binary_weight', 0.0),
+             'timemixer_denorm_mode': model_cfg_runtime.get(
+                 'timemixer_denorm_mode', 'legacy'
+             ),

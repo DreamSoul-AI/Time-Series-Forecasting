@@ -1,0 +1,186 @@
+{
+  "classification_gate": {
+    "tiny_fixture_optimizer_steps": 1,
+    "production_optimizer_steps": 0,
+    "train": {
+      "regression_mse": 1.0883921384811401,
+      "last_rmse": 1.1547005383792515,
+      "valid_queries": 6,
+      "final_prediction_rmse": 1.0432603597461039,
+      "groups": {
+        "changed": {
+          "n": 2,
+          "rmse": 1.0432603407017542,
+          "last_rmse": 2.0
+        },
+        "unchanged": {
+          "n": 4,
+          "rmse": 1.0432603407017542,
+          "last_rmse": 0.0
+        },
+        "no_history": {
+          "n": 0,
+          "rmse": 0.0,
+          "last_rmse": 0.0
+        }
+      },
+      "bce": 0.7154645919799805,
+      "classification_queries": 6,
+      "change_accuracy": 0.3333333333333333,
+      "change_precision": 0.3333333333333333,
+      "change_recall": 1.0,
+      "true_change_fraction": 0.3333333333333333,
+      "tp": 2,
+      "tn": 0,
+      "fp": 4,
+      "fn": 0,
+      "loss": 1.8038567304611206,
+      "rmse": 1.0432603597461039
+    },
+    "val": {
+      "regression_mse": 12.261601448059082,
+      "last_rmse": 1.1547005383792515,
+      "valid_queries": 6,
+      "final_prediction_rmse": 3.501657184465132,
+      "groups": {
+        "changed": {
+          "n": 2,
+          "rmse": 0.7027263570925025,
+          "last_rmse": 2.0
+        },
+        "unchanged": {
+          "n": 4,
+          "rmse": 4.259752416087384,
+          "last_rmse": 0.0
+        },
+        "no_history": {
+          "n": 0,
+          "rmse": 0.0,
+          "last_rmse": 0.0
+        }
+      },
+      "bce": 0.7154889106750488,
+      "classification_queries": 6,
+      "change_accuracy": 0.3333333333333333,
+      "change_precision": 0.3333333333333333,
+      "change_recall": 1.0,
+      "true_change_fraction": 0.3333333333333333,
+      "tp": 2,
+      "tn": 0,
+      "fp": 4,
+      "fn": 0,
+      "loss": 12.977090835571289,
+      "rmse": 3.501657184465132
+    },
+    "export": {
+      "regression_mse": 12.261669158935547,
+      "last_rmse": 1.1547005383792515,
+      "valid_queries": 6,
+      "final_prediction_rmse": 3.5016664443332965,
+      "groups": {
+        "changed": {
+          "n": 2,
+          "rmse": 0.702724936370483,
+          "last_rmse": 2.0
+        },
+        "unchanged": {
+          "n": 4,
+          "rmse": 4.259764057843017,
+          "last_rmse": 0.0
+        },
+        "no_history": {
+          "n": 0,
+          "rmse": 0.0,
+          "last_rmse": 0.0
+        }
+      },
+      "bce": 0.7154724597930908,
+      "classification_queries": 6,
+      "change_accuracy": 0.3333333333333333,
+      "change_precision": 0.3333333333333333,
+      "change_recall": 1.0,
+      "true_change_fraction": 0.3333333333333333,
+      "tp": 2,
+      "tn": 0,
+      "fp": 4,
+      "fn": 0
+    }
+  },
+  "last_residual": {
+    "tiny_fixture_optimizer_steps": 1,
+    "production_optimizer_steps": 0,
+    "train": {
+      "regression_mse": 1.2276922464370728,
+      "last_rmse": 1.1547005383792515,
+      "valid_queries": 6,
+      "final_prediction_rmse": 1.1080127644452038,
+      "groups": {
+        "changed": {
+          "n": 2,
+          "rmse": 1.915401566436022,
+          "last_rmse": 2.0
+        },
+        "unchanged": {
+          "n": 4,
+          "rmse": 0.08459842282981993,
+          "last_rmse": 0.0
+        },
+        "no_history": {
+          "n": 0,
+          "rmse": 0.0,
+          "last_rmse": 0.0
+        }
+      },
+      "loss": 1.2276922464370728,
+      "rmse": 1.1080127644452038
+    },
+    "val": {
+      "regression_mse": 1.4533014297485352,
+      "last_rmse": 1.1547005383792515,
+      "valid_queries": 6,
+      "final_prediction_rmse": 1.2055295884773027,
+      "groups": {
+        "changed": {
+          "n": 2,
+          "rmse": 2.084607561168776,
+          "last_rmse": 2.0
+        },
+        "unchanged": {
+          "n": 4,
+          "rmse": 0.08460402609612593,
+          "last_rmse": 0.0
+        },
+        "no_history": {
+          "n": 0,
+          "rmse": 0.0,
+          "last_rmse": 0.0
+        }
+      },
+      "loss": 1.4533014297485352,
+      "rmse": 1.2055295884773027
+    },
+    "export": {
+      "regression_mse": 1.4533342123031616,
+      "last_rmse": 1.1547005383792515,
+      "valid_queries": 6,
+      "final_prediction_rmse": 1.2055431027411387,
+      "groups": {
+        "changed": {
+          "n": 2,
+          "rmse": 2.084631693302779,
+          "last_rmse": 2.0
+        },
+        "unchanged": {
+          "n": 4,
+          "rmse": 0.08459651829527134,
+          "last_rmse": 0.0
+        },
+        "no_history": {
+          "n": 0,
+          "rmse": 0.0,
+          "last_rmse": 0.0
+        }
+      }
+    }
+  }
+}

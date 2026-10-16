@@ -1,0 +1,44 @@
+{
+  "source_blocks": {
+    "fit": {
+      "n": 1948855,
+      "raw_pooled": 1.2031099160904561,
+      "const_pooled": 1.0592623858774421,
+      "cond_pooled": 1.026227532739428,
+      "const_macro": 0.9095963834985208,
+      "cond_macro": 0.8747892953203691,
+      "raw_macro": 1.0751465514770602
+    },
+    "select": {
+      "n": 835263,
+      "raw_pooled": 1.0842980002544003,
+      "const_pooled": 1.0487379716167327,
+      "cond_pooled": 1.0614004266392159,
+      "const_macro": 0.7811997896885323,
+      "cond_macro": 0.7842773112530561,
+      "raw_macro": 0.8355879964615004
+    }
+  },
+  "hh103_test_frozen": {
+    "n": 62583,
+    "raw_pooled": 0.8314178697234794,
+    "const_pooled": 0.6252030893165241,
+    "cond_pooled": 0.5646345895887798,
+    "raw_macro": 0.8499929220899582,
+    "const_macro": 0.6426706856622273,
+    "cond_macro": 0.5836690114842913,
+    "history_missing": 0.04049022897591998,
+    "alpha_const": 0.6164461639880793,
+    "cond_weights": [
+      0.5226115928171359,
+      -0.009119321434037103,
+      0.26186376447717913,
+      -0.2305215754442174,
+      0.1433668338101212
+    ],
+    "source_val_rows_used": 2784118,
+    "source_val_rows_dropped_no_train_std": 0,
+    "time_cutoff_query_sec": 1678714.626781,
+    "note": "alpha and conditional weights fit on source-val query_time < 70th percentile only"
+  }
+}

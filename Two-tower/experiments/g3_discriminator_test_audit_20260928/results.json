@@ -1,0 +1,56 @@
+{
+  "protocol": "Frozen final D in eval mode; original G saved test predictions; fixed logit threshold 0; no test tuning",
+  "test_house": "hh103",
+  "windows": 2311,
+  "judgments": 4622,
+  "query_rows": 62583,
+  "real_correct": 2133,
+  "fake_correct": 2172,
+  "real_recall": 0.922977066205106,
+  "fake_recall": 0.9398528775421895,
+  "accuracy": 0.9314149718736477,
+  "balanced_accuracy": 0.9314149718736477,
+  "auroc_real_positive": 0.9801624162730088,
+  "paired_real_score_greater_fraction": 0.9943747295543055,
+  "real_zero_logits": 0,
+  "fake_zero_logits": 0,
+  "real_logit_quantiles": [
+    -3.094095468521118,
+    1.8433921933174133,
+    2.8369483947753906,
+    3.7514179944992065,
+    5.218258380889893
+  ],
+  "fake_logit_quantiles": [
+    -4.564643859863281,
+    -3.698551893234253,
+    -3.406015396118164,
+    -2.9661366939544678,
+    4.355721950531006
+  ],
+  "bce_real": 0.21234436381622765,
+  "bce_fake": 0.1639892852665115,
+  "max_reconstructed_label_error": 0.0,
+  "elapsed_sec": 92.79140363633633,
+  "training_last20_accuracy": 0.8625,
+  "normalization": {
+    "strict_source_stats": true,
+    "value_normalization": "global",
+    "stats_source": "/root/autodl-tmp/casas_hh_ls_20120720_20130725_full_precision/splits_d30/multi_loo_hh103_d30_train.csv",
+    "data_module_mean": 17.44611167907715,
+    "data_module_std": 15.987343788146973
+  },
+  "source_files": {
+    "/root/autodl-tmp/smart_home_nightly_20260923/g3/pilot_hh103_seed2/discriminator_stage1.pt": "030f38a1fb3a128a489937bcc91ad92bbdf3857f890621618a4d51bbb9265ab7",
+    "/root/autodl-tmp/smart_home_nightly_20260923/g3/pilot_hh103_seed2/original_mse_test_predictions.csv": "5027df4ab39b8cef55d16dfe54ad1f7ab039abcd2f5623b32f47231a9547fc21",
+    "/root/autodl-tmp/casas_hh_ls_20120720_20130725_full_precision/splits_d30/single_hh103_d30_test.csv": "5aef496ecd9b2d87ae00548d83e4d72794b481c19955864e6d1db3a172abd206",
+    "/root/autodl-tmp/smart_home_nightly_20260923/g3/pilot_hh103_seed2/effective_config.json": "2ff984fe02024bf6f20edfbbce23dfd87c9af4fb16db11e87251d4e2811e3449",
+    "/root/autodl-tmp/smart_home_nightly_20260923/code/src/g3_conditional_discriminator.py": "9eb2027703b131f6a812ed9a1a28138fb8516f52c6dd7fa68fe5272a172b2859",
+    "/tmp/evaluate_g3_discriminator_test.py": "2a96c0068670caaaa18bfe0bc34d8fffbc808b2f251fc95eed15f518d536d512"
+  },
+  "limitations": [
+    "Overlapping windows are correlated; no iid confidence interval claimed.",
+    "Classification accuracy does not prove use of context or usefulness of gradients.",
+    "Saved raw predictions have 8 decimal places and are converted back to the original normalized scale."
+  ]
+}

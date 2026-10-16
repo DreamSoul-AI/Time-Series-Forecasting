@@ -1,0 +1,2082 @@
+{
+  "split": "five source-house validation, excludes hh103",
+  "checkpoint_epochs": {
+    "B": 8,
+    "classification_gate": 1,
+    "last_residual": 11
+  },
+  "definition": "RMSE of (raw prediction - raw target)/device training std, pooled over queries within each house; Last uses exact selected Context and training-mean fallback.",
+  "num_queries": 2784118,
+  "alignment": "All four CSVs aligned row-by-row on device/query-time/horizon and labels; cached Last follows aligned reference CSV.",
+  "max_label_difference": 0.0,
+  "query_order_fingerprint": "a749d506bff1b1e4cb2bbc70e36919ec62d470e30c0b15c67dd651317ce95cbe",
+  "reference_train_sha256": "23a88133de8dc7ddb13c295168134f316f3a269db1a66e28ef06d58d0e0ed5cb",
+  "results": {
+    "overall": {
+      "B": {
+        "num_queries": 2784118,
+        "num_devices": 102,
+        "pooled_nrmse": 1.0374482924608552,
+        "macro_device_nrmse": 0.9164066866063065,
+        "raw_rmse": 9.507963330655366,
+        "raw_mae": 5.736220793029965,
+        "missing_history_queries": 51343
+      },
+      "classification_gate": {
+        "num_queries": 2784118,
+        "num_devices": 102,
+        "pooled_nrmse": 1.204099775470022,
+        "macro_device_nrmse": 0.9759690994695134,
+        "raw_rmse": 12.96525355577809,
+        "raw_mae": 6.650974374499931,
+        "missing_history_queries": 51343
+      },
+      "last_residual": {
+        "num_queries": 2784118,
+        "num_devices": 102,
+        "pooled_nrmse": 1.164871686097404,
+        "macro_device_nrmse": 0.9286777362996267,
+        "raw_rmse": 12.627852153734873,
+        "raw_mae": 6.890628260072312,
+        "missing_history_queries": 51343
+      },
+      "last": {
+        "num_queries": 2784118,
+        "num_devices": 102,
+        "pooled_nrmse": 1.3624903690886399,
+        "macro_device_nrmse": 0.9653556820027698,
+        "raw_rmse": 15.110094205860733,
+        "raw_mae": 7.154548645183877,
+        "missing_history_queries": 51343
+      }
+    },
+    "hh102": {
+      "B": {
+        "num_queries": 985105,
+        "num_devices": 22,
+        "pooled_nrmse": 1.2164278339230363,
+        "macro_device_nrmse": 1.225295162616578,
+        "raw_rmse": 9.10008935729492,
+        "raw_mae": 5.037221209324893,
+        "missing_history_queries": 16221
+      },
+      "classification_gate": {
+        "num_queries": 985105,
+        "num_devices": 22,
+        "pooled_nrmse": 1.4435439111901192,
+        "macro_device_nrmse": 1.2447675009438361,
+        "raw_rmse": 15.687151899985645,
+        "raw_mae": 7.285510162899387,
+        "missing_history_queries": 16221
+      },
+      "last_residual": {
+        "num_queries": 985105,
+        "num_devices": 22,
+        "pooled_nrmse": 1.356911281159351,
+        "macro_device_nrmse": 1.1736575081830063,
+        "raw_rmse": 15.579386529799633,
+        "raw_mae": 8.777110371972531,
+        "missing_history_queries": 16221
+      },
+      "last": {
+        "num_queries": 985105,
+        "num_devices": 22,
+        "pooled_nrmse": 1.7884447691196976,
+        "macro_device_nrmse": 1.265610652871773,
+        "raw_rmse": 19.957551096871015,
+        "raw_mae": 9.613586805110279,
+        "missing_history_queries": 16221
+      }
+    },
+    "hh101": {
+      "B": {
+        "num_queries": 411771,
+        "num_devices": 15,
+        "pooled_nrmse": 0.8255777778209141,
+        "macro_device_nrmse": 0.7655274733265262,
+        "raw_rmse": 11.124106906998648,
+        "raw_mae": 6.883282602944354,
+        "missing_history_queries": 7974
+      },
+      "classification_gate": {
+        "num_queries": 411771,
+        "num_devices": 15,
+        "pooled_nrmse": 0.8961713900672507,
+        "macro_device_nrmse": 0.8034900303099769,
+        "raw_rmse": 13.068725203588171,
+        "raw_mae": 6.924099633369032,
+        "missing_history_queries": 7974
+      },
+      "last_residual": {
+        "num_queries": 411771,
+        "num_devices": 15,
+        "pooled_nrmse": 0.8327927265766973,
+        "macro_device_nrmse": 0.742722717935645,
+        "raw_rmse": 12.26849322801604,
+        "raw_mae": 6.580965683819405,
+        "missing_history_queries": 7974
+      },
+      "last": {
+        "num_queries": 411771,
+        "num_devices": 15,
+        "pooled_nrmse": 0.9011648711042857,
+        "macro_device_nrmse": 0.7855564161701122,
+        "raw_rmse": 14.142630299143255,
+        "raw_mae": 6.338561742884631,
+        "missing_history_queries": 7974
+      }
+    },
+    "hh106": {
+      "B": {
+        "num_queries": 391762,
+        "num_devices": 23,
+        "pooled_nrmse": 0.9225703195603902,
+        "macro_device_nrmse": 0.9025605928527745,
+        "raw_rmse": 10.071646210590155,
+        "raw_mae": 6.684372431984215,
+        "missing_history_queries": 9212
+      },
+      "classification_gate": {
+        "num_queries": 391762,
+        "num_devices": 23,
+        "pooled_nrmse": 0.9347964550374733,
+        "macro_device_nrmse": 0.9260405644345375,
+        "raw_rmse": 10.416948885324313,
+        "raw_mae": 6.435076135439374,
+        "missing_history_queries": 9212
+      },
+      "last_residual": {
+        "num_queries": 391762,
+        "num_devices": 23,
+        "pooled_nrmse": 0.9107666137815477,
+        "macro_device_nrmse": 0.9024224337000086,
+        "raw_rmse": 10.059741546739616,
+        "raw_mae": 5.98473924360964,
+        "missing_history_queries": 9212
+      },
+      "last": {
+        "num_queries": 391762,
+        "num_devices": 23,
+        "pooled_nrmse": 0.9484476249207043,
+        "macro_device_nrmse": 0.9393429268758671,
+        "raw_rmse": 10.885265980913001,
+        "raw_mae": 6.11853975858962,
+        "missing_history_queries": 9212
+      }
+    },
+    "hh105": {
+      "B": {
+        "num_queries": 305953,
+        "num_devices": 17,
+        "pooled_nrmse": 0.5854292654596477,
+        "macro_device_nrmse": 0.6068002616499948,
+        "raw_rmse": 7.482016879297378,
+        "raw_mae": 5.123659627364334,
+        "missing_history_queries": 2497
+      },
+      "classification_gate": {
+        "num_queries": 305953,
+        "num_devices": 17,
+        "pooled_nrmse": 0.6077577173391292,
+        "macro_device_nrmse": 0.638749990755794,
+        "raw_rmse": 7.786635586833401,
+        "raw_mae": 5.134730561674505,
+        "missing_history_queries": 2497
+      },
+      "last_residual": {
+        "num_queries": 305953,
+        "num_devices": 17,
+        "pooled_nrmse": 0.5956224525964245,
+        "macro_device_nrmse": 0.6212286027362857,
+        "raw_rmse": 7.714947444222006,
+        "raw_mae": 5.060052124986518,
+        "missing_history_queries": 2497
+      },
+      "last": {
+        "num_queries": 305953,
+        "num_devices": 17,
+        "pooled_nrmse": 0.5757465999644621,
+        "macro_device_nrmse": 0.5937720527876502,
+        "raw_rmse": 7.356972723971681,
+        "raw_mae": 4.769950512122871,
+        "missing_history_queries": 2497
+      }
+    },
+    "hh104": {
+      "B": {
+        "num_queries": 689527,
+        "num_devices": 25,
+        "pooled_nrmse": 1.0904683311580967,
+        "macro_device_nrmse": 0.9583831309086775,
+        "raw_rmse": 9.504441267575087,
+        "raw_mae": 5.782957672534941,
+        "missing_history_queries": 15439
+      },
+      "classification_gate": {
+        "num_queries": 689527,
+        "num_devices": 25,
+        "pooled_nrmse": 1.3179697104076404,
+        "macro_device_nrmse": 1.1181571938253383,
+        "raw_rmse": 11.687896855880934,
+        "raw_mae": 6.376772828215574,
+        "missing_history_queries": 15439
+      },
+      "last_residual": {
+        "num_queries": 689527,
+        "num_devices": 25,
+        "pooled_nrmse": 1.3437050925298488,
+        "macro_device_nrmse": 1.057888837275362,
+        "raw_rmse": 11.104570129597848,
+        "raw_mae": 5.70733922420877,
+        "missing_history_queries": 15439
+      },
+      "last": {
+        "num_queries": 689527,
+        "num_devices": 25,
+        "pooled_nrmse": 1.3352001684525532,
+        "macro_device_nrmse": 1.0856194697206734,
+        "raw_rmse": 11.918360938614608,
+        "raw_mae": 5.775389920792698,
+        "missing_history_queries": 15439
+      }
+    }
+  },
+  "per_device": {
+    "hh102:LS019": {
+      "B": {
+        "num_queries": 19538,
+        "nrmse": 0.9029526841879034
+      },
+      "classification_gate": {
+        "num_queries": 19538,
+        "nrmse": 0.7201123877252876
+      },
+      "last_residual": {
+        "num_queries": 19538,
+        "nrmse": 0.6033332924616651
+      },
+      "last": {
+        "num_queries": 19538,
+        "nrmse": 0.5743832088848992
+      }
+    },
+    "hh102:LS012": {
+      "B": {
+        "num_queries": 22559,
+        "nrmse": 1.5049654339390897
+      },
+      "classification_gate": {
+        "num_queries": 22559,
+        "nrmse": 1.3456062871612764
+      },
+      "last_residual": {
+        "num_queries": 22559,
+        "nrmse": 1.3903960249864133
+      },
+      "last": {
+        "num_queries": 22559,
+        "nrmse": 1.2975813647761705
+      }
+    },
+    "hh102:LS018": {
+      "B": {
+        "num_queries": 19661,
+        "nrmse": 1.3956274225949874
+      },
+      "classification_gate": {
+        "num_queries": 19661,
+        "nrmse": 1.5440545229850458
+      },
+      "last_residual": {
+        "num_queries": 19661,
+        "nrmse": 1.4462846314338746
+      },
+      "last": {
+        "num_queries": 19661,
+        "nrmse": 1.587019380552481
+      }
+    },
+    "hh102:LS011": {
+      "B": {
+        "num_queries": 22567,
+        "nrmse": 0.7710381209688819
+      },
+      "classification_gate": {
+        "num_queries": 22567,
+        "nrmse": 0.8341430720203529
+      },
+      "last_residual": {
+        "num_queries": 22567,
+        "nrmse": 0.846951615680641
+      },
+      "last": {
+        "num_queries": 22567,
+        "nrmse": 0.8194720731095615
+      }
+    },
+    "hh102:LS017": {
+      "B": {
+        "num_queries": 23640,
+        "nrmse": 1.2668869132984364
+      },
+      "classification_gate": {
+        "num_queries": 23640,
+        "nrmse": 1.2445546602546378
+      },
+      "last_residual": {
+        "num_queries": 23640,
+        "nrmse": 1.2101587887994203
+      },
+      "last": {
+        "num_queries": 23640,
+        "nrmse": 1.2201442194927066
+      }
+    },
+    "hh102:LS009": {
+      "B": {
+        "num_queries": 111352,
+        "nrmse": 0.5766415839492384
+      },
+      "classification_gate": {
+        "num_queries": 111352,
+        "nrmse": 1.571419878748393
+      },
+      "last_residual": {
+        "num_queries": 111352,
+        "nrmse": 1.6087809252614704
+      },
+      "last": {
+        "num_queries": 111352,
+        "nrmse": 1.9276378048158787
+      }
+    },
+    "hh102:LS024": {
+      "B": {
+        "num_queries": 17531,
+        "nrmse": 1.0781149687367233
+      },
+      "classification_gate": {
+        "num_queries": 17531,
+        "nrmse": 1.452589046860403
+      },
+      "last_residual": {
+        "num_queries": 17531,
+        "nrmse": 1.3629024244472432
+      },
+      "last": {
+        "num_queries": 17531,
+        "nrmse": 1.769941601496492
+      }
+    },
+    "hh102:LS022": {
+      "B": {
+        "num_queries": 22881,
+        "nrmse": 3.356187665016773
+      },
+      "classification_gate": {
+        "num_queries": 22881,
+        "nrmse": 2.6298278773912678
+      },
+      "last_residual": {
+        "num_queries": 22881,
+        "nrmse": 1.7633894532695458
+      },
+      "last": {
+        "num_queries": 22881,
+        "nrmse": 1.9376027213666265
+      }
+    },
+    "hh102:LS013": {
+      "B": {
+        "num_queries": 235409,
+        "nrmse": 0.9930129604581479
+      },
+      "classification_gate": {
+        "num_queries": 235409,
+        "nrmse": 1.9261926048468545
+      },
+      "last_residual": {
+        "num_queries": 235409,
+        "nrmse": 1.7598492110260235
+      },
+      "last": {
+        "num_queries": 235409,
+        "nrmse": 2.8414530909148903
+      }
+    },
+    "hh102:LS023": {
+      "B": {
+        "num_queries": 3330,
+        "nrmse": 1.3015463475262175
+      },
+      "classification_gate": {
+        "num_queries": 3330,
+        "nrmse": 1.4581998120351727
+      },
+      "last_residual": {
+        "num_queries": 3330,
+        "nrmse": 1.7004595775133666
+      },
+      "last": {
+        "num_queries": 3330,
+        "nrmse": 1.7634344580801435
+      }
+    },
+    "hh102:LS003": {
+      "B": {
+        "num_queries": 79121,
+        "nrmse": 0.714596155689766
+      },
+      "classification_gate": {
+        "num_queries": 79121,
+        "nrmse": 0.6994309478916125
+      },
+      "last_residual": {
+        "num_queries": 79121,
+        "nrmse": 0.6931286081622611
+      },
+      "last": {
+        "num_queries": 79121,
+        "nrmse": 0.6863742752677271
+      }
+    },
+    "hh102:LS021": {
+      "B": {
+        "num_queries": 17910,
+        "nrmse": 1.5031756984236213
+      },
+      "classification_gate": {
+        "num_queries": 17910,
+        "nrmse": 1.2039317294277518
+      },
+      "last_residual": {
+        "num_queries": 17910,
+        "nrmse": 0.9633006387861441
+      },
+      "last": {
+        "num_queries": 17910,
+        "nrmse": 1.0438990920851712
+      }
+    },
+    "hh102:LS015": {
+      "B": {
+        "num_queries": 16343,
+        "nrmse": 1.0502303406213078
+      },
+      "classification_gate": {
+        "num_queries": 16343,
+        "nrmse": 1.1292828831939912
+      },
+      "last_residual": {
+        "num_queries": 16343,
+        "nrmse": 1.1315372625426454
+      },
+      "last": {
+        "num_queries": 16343,
+        "nrmse": 1.126753753876022
+      }
+    },
+    "hh102:LS010": {
+      "B": {
+        "num_queries": 36487,
+        "nrmse": 0.831853165935674
+      },
+      "classification_gate": {
+        "num_queries": 36487,
+        "nrmse": 0.8553990370498485
+      },
+      "last_residual": {
+        "num_queries": 36487,
+        "nrmse": 0.7660110489228917
+      },
+      "last": {
+        "num_queries": 36487,
+        "nrmse": 0.7331716544558528
+      }
+    },
+    "hh102:LS006": {
+      "B": {
+        "num_queries": 33178,
+        "nrmse": 0.8324508917208185
+      },
+      "classification_gate": {
+        "num_queries": 33178,
+        "nrmse": 0.8539793887893637
+      },
+      "last_residual": {
+        "num_queries": 33178,
+        "nrmse": 0.7799492010451781
+      },
+      "last": {
+        "num_queries": 33178,
+        "nrmse": 0.7511457045934343
+      }
+    },
+    "hh102:LS020": {
+      "B": {
+        "num_queries": 64119,
+        "nrmse": 1.98906639249601
+      },
+      "classification_gate": {
+        "num_queries": 64119,
+        "nrmse": 1.105398685285068
+      },
+      "last_residual": {
+        "num_queries": 64119,
+        "nrmse": 0.9327920985344251
+      },
+      "last": {
+        "num_queries": 64119,
+        "nrmse": 0.9044677667719913
+      }
+    },
+    "hh102:LS001": {
+      "B": {
+        "num_queries": 33017,
+        "nrmse": 1.5638115611784007
+      },
+      "classification_gate": {
+        "num_queries": 33017,
+        "nrmse": 1.4908547167691326
+      },
+      "last_residual": {
+        "num_queries": 33017,
+        "nrmse": 1.423456474747244
+      },
+      "last": {
+        "num_queries": 33017,
+        "nrmse": 1.3834232657707302
+      }
+    },
+    "hh102:LS014": {
+      "B": {
+        "num_queries": 41751,
+        "nrmse": 1.2942053211471871
+      },
+      "classification_gate": {
+        "num_queries": 41751,
+        "nrmse": 1.288499998336192
+      },
+      "last_residual": {
+        "num_queries": 41751,
+        "nrmse": 1.2767657260339564
+      },
+      "last": {
+        "num_queries": 41751,
+        "nrmse": 1.2880429050919624
+      }
+    },
+    "hh102:LS004": {
+      "B": {
+        "num_queries": 28022,
+        "nrmse": 0.7467543268944112
+      },
+      "classification_gate": {
+        "num_queries": 28022,
+        "nrmse": 0.7782021033367256
+      },
+      "last_residual": {
+        "num_queries": 28022,
+        "nrmse": 0.7544012897142677
+      },
+      "last": {
+        "num_queries": 28022,
+        "nrmse": 0.7405521051318016
+      }
+    },
+    "hh102:LS002": {
+      "B": {
+        "num_queries": 29241,
+        "nrmse": 0.7207917636323401
+      },
+      "classification_gate": {
+        "num_queries": 29241,
+        "nrmse": 0.6753283947078148
+      },
+      "last_residual": {
+        "num_queries": 29241,
+        "nrmse": 0.6695078225933712
+      },
+      "last": {
+        "num_queries": 29241,
+        "nrmse": 0.6602431438808555
+      }
+    },
+    "hh102:LS016": {
+      "B": {
+        "num_queries": 21796,
+        "nrmse": 1.3493263491165624
+      },
+      "classification_gate": {
+        "num_queries": 21796,
+        "nrmse": 1.3818017103177849
+      },
+      "last_residual": {
+        "num_queries": 21796,
+        "nrmse": 1.3554431209905815
+      },
+      "last": {
+        "num_queries": 21796,
+        "nrmse": 1.3738946285636304
+      }
+    },
+    "hh102:LS008": {
+      "B": {
+        "num_queries": 85652,
+        "nrmse": 1.2132575100322185
+      },
+      "classification_gate": {
+        "num_queries": 85652,
+        "nrmse": 1.1960752756304165
+      },
+      "last_residual": {
+        "num_queries": 85652,
+        "nrmse": 1.3816659430735092
+      },
+      "last": {
+        "num_queries": 85652,
+        "nrmse": 1.412796144199977
+      }
+    },
+    "hh101:LS013": {
+      "B": {
+        "num_queries": 21709,
+        "nrmse": 0.5822900541175128
+      },
+      "classification_gate": {
+        "num_queries": 21709,
+        "nrmse": 0.5917857597779338
+      },
+      "last_residual": {
+        "num_queries": 21709,
+        "nrmse": 0.5281503739395981
+      },
+      "last": {
+        "num_queries": 21709,
+        "nrmse": 0.5355515448503305
+      }
+    },
+    "hh101:LS011": {
+      "B": {
+        "num_queries": 15356,
+        "nrmse": 0.620703854481338
+      },
+      "classification_gate": {
+        "num_queries": 15356,
+        "nrmse": 0.5853017575021658
+      },
+      "last_residual": {
+        "num_queries": 15356,
+        "nrmse": 0.6113804978327256
+      },
+      "last": {
+        "num_queries": 15356,
+        "nrmse": 0.618273076406476
+      }
+    },
+    "hh101:LS012": {
+      "B": {
+        "num_queries": 20559,
+        "nrmse": 0.5643552325369688
+      },
+      "classification_gate": {
+        "num_queries": 20559,
+        "nrmse": 0.5258638218459256
+      },
+      "last_residual": {
+        "num_queries": 20559,
+        "nrmse": 0.4980143576529821
+      },
+      "last": {
+        "num_queries": 20559,
+        "nrmse": 0.5129100098953268
+      }
+    },
+    "hh101:LS010": {
+      "B": {
+        "num_queries": 14500,
+        "nrmse": 0.7082323757900234
+      },
+      "classification_gate": {
+        "num_queries": 14500,
+        "nrmse": 0.7203302583734901
+      },
+      "last_residual": {
+        "num_queries": 14500,
+        "nrmse": 0.8522072245906585
+      },
+      "last": {
+        "num_queries": 14500,
+        "nrmse": 0.7969682566061438
+      }
+    },
+    "hh101:LS014": {
+      "B": {
+        "num_queries": 31215,
+        "nrmse": 0.6824174812400153
+      },
+      "classification_gate": {
+        "num_queries": 31215,
+        "nrmse": 0.6274719994075527
+      },
+      "last_residual": {
+        "num_queries": 31215,
+        "nrmse": 0.4775316019550998
+      },
+      "last": {
+        "num_queries": 31215,
+        "nrmse": 0.4955071419089877
+      }
+    },
+    "hh101:LS009": {
+      "B": {
+        "num_queries": 19543,
+        "nrmse": 0.5972185675377513
+      },
+      "classification_gate": {
+        "num_queries": 19543,
+        "nrmse": 0.5548748680423287
+      },
+      "last_residual": {
+        "num_queries": 19543,
+        "nrmse": 0.4989299766086592
+      },
+      "last": {
+        "num_queries": 19543,
+        "nrmse": 0.5222024239088904
+      }
+    },
+    "hh101:LS001": {
+      "B": {
+        "num_queries": 14253,
+        "nrmse": 0.733375033888183
+      },
+      "classification_gate": {
+        "num_queries": 14253,
+        "nrmse": 0.78447484021966
+      },
+      "last_residual": {
+        "num_queries": 14253,
+        "nrmse": 0.7857513661828783
+      },
+      "last": {
+        "num_queries": 14253,
+        "nrmse": 0.801143815562684
+      }
+    },
+    "hh101:LS004": {
+      "B": {
+        "num_queries": 15796,
+        "nrmse": 0.6220937490719501
+      },
+      "classification_gate": {
+        "num_queries": 15796,
+        "nrmse": 0.6207698327813391
+      },
+      "last_residual": {
+        "num_queries": 15796,
+        "nrmse": 0.5995474507424581
+      },
+      "last": {
+        "num_queries": 15796,
+        "nrmse": 0.6200470483160264
+      }
+    },
+    "hh101:LS005": {
+      "B": {
+        "num_queries": 17245,
+        "nrmse": 0.6202749664578255
+      },
+      "classification_gate": {
+        "num_queries": 17245,
+        "nrmse": 0.6333193972776012
+      },
+      "last_residual": {
+        "num_queries": 17245,
+        "nrmse": 0.5951276241549908
+      },
+      "last": {
+        "num_queries": 17245,
+        "nrmse": 0.6075272236654496
+      }
+    },
+    "hh101:LS003": {
+      "B": {
+        "num_queries": 47874,
+        "nrmse": 0.9339060342837134
+      },
+      "classification_gate": {
+        "num_queries": 47874,
+        "nrmse": 0.9216844640008768
+      },
+      "last_residual": {
+        "num_queries": 47874,
+        "nrmse": 0.7979173571455428
+      },
+      "last": {
+        "num_queries": 47874,
+        "nrmse": 0.8073036514707964
+      }
+    },
+    "hh101:LS002": {
+      "B": {
+        "num_queries": 18031,
+        "nrmse": 1.0912031072147648
+      },
+      "classification_gate": {
+        "num_queries": 18031,
+        "nrmse": 1.1351740598634383
+      },
+      "last_residual": {
+        "num_queries": 18031,
+        "nrmse": 0.9216407422479899
+      },
+      "last": {
+        "num_queries": 18031,
+        "nrmse": 0.9324595241184456
+      }
+    },
+    "hh101:LS015": {
+      "B": {
+        "num_queries": 74577,
+        "nrmse": 0.9479673100921789
+      },
+      "classification_gate": {
+        "num_queries": 74577,
+        "nrmse": 1.1737041915743698
+      },
+      "last_residual": {
+        "num_queries": 74577,
+        "nrmse": 1.2020012115136156
+      },
+      "last": {
+        "num_queries": 74577,
+        "nrmse": 1.3384819926967928
+      }
+    },
+    "hh101:LS008": {
+      "B": {
+        "num_queries": 42850,
+        "nrmse": 0.61496295334076
+      },
+      "classification_gate": {
+        "num_queries": 42850,
+        "nrmse": 0.5881902672735275
+      },
+      "last_residual": {
+        "num_queries": 42850,
+        "nrmse": 0.5205806749037333
+      },
+      "last": {
+        "num_queries": 42850,
+        "nrmse": 0.5349987568921906
+      }
+    },
+    "hh101:LS006": {
+      "B": {
+        "num_queries": 14755,
+        "nrmse": 1.1328646323500435
+      },
+      "classification_gate": {
+        "num_queries": 14755,
+        "nrmse": 1.5361531586081467
+      },
+      "last_residual": {
+        "num_queries": 14755,
+        "nrmse": 1.4023674646442483
+      },
+      "last": {
+        "num_queries": 14755,
+        "nrmse": 1.7836412472039205
+      }
+    },
+    "hh101:LS016": {
+      "B": {
+        "num_queries": 43508,
+        "nrmse": 1.031046747494863
+      },
+      "classification_gate": {
+        "num_queries": 43508,
+        "nrmse": 1.0532517781012969
+      },
+      "last_residual": {
+        "num_queries": 43508,
+        "nrmse": 0.8496928449194948
+      },
+      "last": {
+        "num_queries": 43508,
+        "nrmse": 0.8763305290492228
+      }
+    },
+    "hh106:LS014": {
+      "B": {
+        "num_queries": 19836,
+        "nrmse": 0.7608807173612294
+      },
+      "classification_gate": {
+        "num_queries": 19836,
+        "nrmse": 0.7505723719522936
+      },
+      "last_residual": {
+        "num_queries": 19836,
+        "nrmse": 0.7371345781110644
+      },
+      "last": {
+        "num_queries": 19836,
+        "nrmse": 0.7724032332514289
+      }
+    },
+    "hh106:LS007": {
+      "B": {
+        "num_queries": 15402,
+        "nrmse": 0.8055860035261019
+      },
+      "classification_gate": {
+        "num_queries": 15402,
+        "nrmse": 0.7944552555598966
+      },
+      "last_residual": {
+        "num_queries": 15402,
+        "nrmse": 0.8147455885375227
+      },
+      "last": {
+        "num_queries": 15402,
+        "nrmse": 0.8596031599362376
+      }
+    },
+    "hh106:LS013": {
+      "B": {
+        "num_queries": 15905,
+        "nrmse": 0.8685637658439807
+      },
+      "classification_gate": {
+        "num_queries": 15905,
+        "nrmse": 0.8621377707415987
+      },
+      "last_residual": {
+        "num_queries": 15905,
+        "nrmse": 0.8280587074816091
+      },
+      "last": {
+        "num_queries": 15905,
+        "nrmse": 0.8503386842153028
+      }
+    },
+    "hh106:LS012": {
+      "B": {
+        "num_queries": 21982,
+        "nrmse": 0.7944256448598676
+      },
+      "classification_gate": {
+        "num_queries": 21982,
+        "nrmse": 0.8005471945679813
+      },
+      "last_residual": {
+        "num_queries": 21982,
+        "nrmse": 0.7395730091622348
+      },
+      "last": {
+        "num_queries": 21982,
+        "nrmse": 0.7603584087640917
+      }
+    },
+    "hh106:LS021": {
+      "B": {
+        "num_queries": 12065,
+        "nrmse": 0.8499264145008799
+      },
+      "classification_gate": {
+        "num_queries": 12065,
+        "nrmse": 0.8946725340712857
+      },
+      "last_residual": {
+        "num_queries": 12065,
+        "nrmse": 0.9225434812601263
+      },
+      "last": {
+        "num_queries": 12065,
+        "nrmse": 0.91790518486351
+      }
+    },
+    "hh106:LS002": {
+      "B": {
+        "num_queries": 20830,
+        "nrmse": 0.6839541301257357
+      },
+      "classification_gate": {
+        "num_queries": 20830,
+        "nrmse": 0.6724127867035328
+      },
+      "last_residual": {
+        "num_queries": 20830,
+        "nrmse": 0.560869279048318
+      },
+      "last": {
+        "num_queries": 20830,
+        "nrmse": 0.5796930850278436
+      }
+    },
+    "hh106:LS016": {
+      "B": {
+        "num_queries": 29021,
+        "nrmse": 1.154551683074991
+      },
+      "classification_gate": {
+        "num_queries": 29021,
+        "nrmse": 1.1353908879612746
+      },
+      "last_residual": {
+        "num_queries": 29021,
+        "nrmse": 1.034310884084666
+      },
+      "last": {
+        "num_queries": 29021,
+        "nrmse": 1.0950979961244596
+      }
+    },
+    "hh106:LS024": {
+      "B": {
+        "num_queries": 22881,
+        "nrmse": 0.9555688556718774
+      },
+      "classification_gate": {
+        "num_queries": 22881,
+        "nrmse": 0.8753932308678266
+      },
+      "last_residual": {
+        "num_queries": 22881,
+        "nrmse": 0.816278751422627
+      },
+      "last": {
+        "num_queries": 22881,
+        "nrmse": 0.8495837783543603
+      }
+    },
+    "hh106:LS017": {
+      "B": {
+        "num_queries": 15686,
+        "nrmse": 0.7873853461427074
+      },
+      "classification_gate": {
+        "num_queries": 15686,
+        "nrmse": 0.7928727159401813
+      },
+      "last_residual": {
+        "num_queries": 15686,
+        "nrmse": 0.876120962437066
+      },
+      "last": {
+        "num_queries": 15686,
+        "nrmse": 0.8678783725295015
+      }
+    },
+    "hh106:LS020": {
+      "B": {
+        "num_queries": 13951,
+        "nrmse": 0.7144434384630702
+      },
+      "classification_gate": {
+        "num_queries": 13951,
+        "nrmse": 0.7237364051219095
+      },
+      "last_residual": {
+        "num_queries": 13951,
+        "nrmse": 0.7008775301657824
+      },
+      "last": {
+        "num_queries": 13951,
+        "nrmse": 0.7362460185425884
+      }
+    },
+    "hh106:LS008": {
+      "B": {
+        "num_queries": 14941,
+        "nrmse": 0.7791887274920462
+      },
+      "classification_gate": {
+        "num_queries": 14941,
+        "nrmse": 0.8007668153471683
+      },
+      "last_residual": {
+        "num_queries": 14941,
+        "nrmse": 0.7806719733291285
+      },
+      "last": {
+        "num_queries": 14941,
+        "nrmse": 0.8218521238616516
+      }
+    },
+    "hh106:LS006": {
+      "B": {
+        "num_queries": 12659,
+        "nrmse": 0.8675242884960161
+      },
+      "classification_gate": {
+        "num_queries": 12659,
+        "nrmse": 0.897423593537038
+      },
+      "last_residual": {
+        "num_queries": 12659,
+        "nrmse": 0.8651781108217464
+      },
+      "last": {
+        "num_queries": 12659,
+        "nrmse": 0.8727616644462598
+      }
+    },
+    "hh106:LS015": {
+      "B": {
+        "num_queries": 16291,
+        "nrmse": 0.7364814014177837
+      },
+      "classification_gate": {
+        "num_queries": 16291,
+        "nrmse": 0.750231156665781
+      },
+      "last_residual": {
+        "num_queries": 16291,
+        "nrmse": 0.7040338692473422
+      },
+      "last": {
+        "num_queries": 16291,
+        "nrmse": 0.7552061304280083
+      }
+    },
+    "hh106:LS001": {
+      "B": {
+        "num_queries": 11250,
+        "nrmse": 0.8444333634348699
+      },
+      "classification_gate": {
+        "num_queries": 11250,
+        "nrmse": 0.8428126319985573
+      },
+      "last_residual": {
+        "num_queries": 11250,
+        "nrmse": 0.7180514513932043
+      },
+      "last": {
+        "num_queries": 11250,
+        "nrmse": 0.7316417644335255
+      }
+    },
+    "hh106:LS022": {
+      "B": {
+        "num_queries": 27952,
+        "nrmse": 0.7082016016446351
+      },
+      "classification_gate": {
+        "num_queries": 27952,
+        "nrmse": 0.6688568389501932
+      },
+      "last_residual": {
+        "num_queries": 27952,
+        "nrmse": 0.5414826715782177
+      },
+      "last": {
+        "num_queries": 27952,
+        "nrmse": 0.5814802854443378
+      }
+    },
+    "hh105:LS019": {
+      "B": {
+        "num_queries": 45506,
+        "nrmse": 0.4597031377683058
+      },
+      "classification_gate": {
+        "num_queries": 45506,
+        "nrmse": 0.45477323318425633
+      },
+      "last_residual": {
+        "num_queries": 45506,
+        "nrmse": 0.4034956756391698
+      },
+      "last": {
+        "num_queries": 45506,
+        "nrmse": 0.4045748005365626
+      }
+    },
+    "hh105:LS010": {
+      "B": {
+        "num_queries": 8311,
+        "nrmse": 0.7600571385284712
+      },
+      "classification_gate": {
+        "num_queries": 8311,
+        "nrmse": 0.7873308391334891
+      },
+      "last_residual": {
+        "num_queries": 8311,
+        "nrmse": 0.6345486571146348
+      },
+      "last": {
+        "num_queries": 8311,
+        "nrmse": 0.6531267901233683
+      }
+    },
+    "hh105:LS008": {
+      "B": {
+        "num_queries": 6748,
+        "nrmse": 0.8429792058252422
+      },
+      "classification_gate": {
+        "num_queries": 6748,
+        "nrmse": 0.9860608288666811
+      },
+      "last_residual": {
+        "num_queries": 6748,
+        "nrmse": 0.7568753890708195
+      },
+      "last": {
+        "num_queries": 6748,
+        "nrmse": 0.8010226766903947
+      }
+    },
+    "hh106:LS009": {
+      "B": {
+        "num_queries": 15716,
+        "nrmse": 1.0341729028655604
+      },
+      "classification_gate": {
+        "num_queries": 15716,
+        "nrmse": 1.122650795119907
+      },
+      "last_residual": {
+        "num_queries": 15716,
+        "nrmse": 0.953598276463184
+      },
+      "last": {
+        "num_queries": 15716,
+        "nrmse": 0.9842581702187594
+      }
+    },
+    "hh106:LS023": {
+      "B": {
+        "num_queries": 36775,
+        "nrmse": 1.0716876197525538
+      },
+      "classification_gate": {
+        "num_queries": 36775,
+        "nrmse": 1.07490003974408
+      },
+      "last_residual": {
+        "num_queries": 36775,
+        "nrmse": 1.1073957915597699
+      },
+      "last": {
+        "num_queries": 36775,
+        "nrmse": 1.1789062779497557
+      }
+    },
+    "hh106:LS011": {
+      "B": {
+        "num_queries": 9795,
+        "nrmse": 0.9968443189492077
+      },
+      "classification_gate": {
+        "num_queries": 9795,
+        "nrmse": 1.1534834365770235
+      },
+      "last_residual": {
+        "num_queries": 9795,
+        "nrmse": 1.277015264284565
+      },
+      "last": {
+        "num_queries": 9795,
+        "nrmse": 1.3152702902287503
+      }
+    },
+    "hh106:LS010": {
+      "B": {
+        "num_queries": 10017,
+        "nrmse": 0.9333319189215196
+      },
+      "classification_gate": {
+        "num_queries": 10017,
+        "nrmse": 1.0047921229560952
+      },
+      "last_residual": {
+        "num_queries": 10017,
+        "nrmse": 1.0701805797770958
+      },
+      "last": {
+        "num_queries": 10017,
+        "nrmse": 1.1116835296062384
+      }
+    },
+    "hh106:LS025": {
+      "B": {
+        "num_queries": 6887,
+        "nrmse": 1.036100488375941
+      },
+      "classification_gate": {
+        "num_queries": 6887,
+        "nrmse": 1.2543955397145625
+      },
+      "last_residual": {
+        "num_queries": 6887,
+        "nrmse": 1.3643176051575752
+      },
+      "last": {
+        "num_queries": 6887,
+        "nrmse": 1.5581634128913575
+      }
+    },
+    "hh106:LS018": {
+      "B": {
+        "num_queries": 13257,
+        "nrmse": 1.5297380972771537
+      },
+      "classification_gate": {
+        "num_queries": 13257,
+        "nrmse": 1.556351700950709
+      },
+      "last_residual": {
+        "num_queries": 13257,
+        "nrmse": 1.5555613142133753
+      },
+      "last": {
+        "num_queries": 13257,
+        "nrmse": 1.5232635660003664
+      }
+    },
+    "hh105:LS014": {
+      "B": {
+        "num_queries": 20205,
+        "nrmse": 0.5909620558843053
+      },
+      "classification_gate": {
+        "num_queries": 20205,
+        "nrmse": 0.6032555364407495
+      },
+      "last_residual": {
+        "num_queries": 20205,
+        "nrmse": 0.648777236449136
+      },
+      "last": {
+        "num_queries": 20205,
+        "nrmse": 0.6412593779606549
+      }
+    },
+    "hh106:LS003": {
+      "B": {
+        "num_queries": 19021,
+        "nrmse": 0.9949945060659536
+      },
+      "classification_gate": {
+        "num_queries": 19021,
+        "nrmse": 1.0088810941162074
+      },
+      "last_residual": {
+        "num_queries": 19021,
+        "nrmse": 1.0661477678312632
+      },
+      "last": {
+        "num_queries": 19021,
+        "nrmse": 1.1213304803233406
+      }
+    },
+    "hh105:LS004": {
+      "B": {
+        "num_queries": 23447,
+        "nrmse": 0.5501218593382815
+      },
+      "classification_gate": {
+        "num_queries": 23447,
+        "nrmse": 0.5748570346096781
+      },
+      "last_residual": {
+        "num_queries": 23447,
+        "nrmse": 0.5420257959419171
+      },
+      "last": {
+        "num_queries": 23447,
+        "nrmse": 0.5282686016051034
+      }
+    },
+    "hh105:LS002": {
+      "B": {
+        "num_queries": 9743,
+        "nrmse": 0.6219023108515442
+      },
+      "classification_gate": {
+        "num_queries": 9743,
+        "nrmse": 0.6832891404025674
+      },
+      "last_residual": {
+        "num_queries": 9743,
+        "nrmse": 0.7358168913528983
+      },
+      "last": {
+        "num_queries": 9743,
+        "nrmse": 0.6830103127596945
+      }
+    },
+    "hh105:LS017": {
+      "B": {
+        "num_queries": 15531,
+        "nrmse": 0.5589007398160508
+      },
+      "classification_gate": {
+        "num_queries": 15531,
+        "nrmse": 0.5801792912400168
+      },
+      "last_residual": {
+        "num_queries": 15531,
+        "nrmse": 0.6371872151757806
+      },
+      "last": {
+        "num_queries": 15531,
+        "nrmse": 0.5868798943371355
+      }
+    },
+    "hh105:LS003": {
+      "B": {
+        "num_queries": 11144,
+        "nrmse": 0.6919369894460168
+      },
+      "classification_gate": {
+        "num_queries": 11144,
+        "nrmse": 0.7099955601922405
+      },
+      "last_residual": {
+        "num_queries": 11144,
+        "nrmse": 0.6982326042107578
+      },
+      "last": {
+        "num_queries": 11144,
+        "nrmse": 0.6911178877603675
+      }
+    },
+    "hh105:LS006": {
+      "B": {
+        "num_queries": 19187,
+        "nrmse": 0.602391107131673
+      },
+      "classification_gate": {
+        "num_queries": 19187,
+        "nrmse": 0.6041448722314651
+      },
+      "last_residual": {
+        "num_queries": 19187,
+        "nrmse": 0.5898263329194674
+      },
+      "last": {
+        "num_queries": 19187,
+        "nrmse": 0.6038891010785474
+      }
+    },
+    "hh105:LS011": {
+      "B": {
+        "num_queries": 8682,
+        "nrmse": 0.38973601792168705
+      },
+      "classification_gate": {
+        "num_queries": 8682,
+        "nrmse": 0.513680322070956
+      },
+      "last_residual": {
+        "num_queries": 8682,
+        "nrmse": 0.5397411166876426
+      },
+      "last": {
+        "num_queries": 8682,
+        "nrmse": 0.30084027652376827
+      }
+    },
+    "hh105:LS012": {
+      "B": {
+        "num_queries": 15652,
+        "nrmse": 0.6617585191240408
+      },
+      "classification_gate": {
+        "num_queries": 15652,
+        "nrmse": 0.6666316623447972
+      },
+      "last_residual": {
+        "num_queries": 15652,
+        "nrmse": 0.6746438057078301
+      },
+      "last": {
+        "num_queries": 15652,
+        "nrmse": 0.6486643548706017
+      }
+    },
+    "hh105:LS018": {
+      "B": {
+        "num_queries": 20755,
+        "nrmse": 0.541070835806339
+      },
+      "classification_gate": {
+        "num_queries": 20755,
+        "nrmse": 0.6020536913292239
+      },
+      "last_residual": {
+        "num_queries": 20755,
+        "nrmse": 0.6036078319380018
+      },
+      "last": {
+        "num_queries": 20755,
+        "nrmse": 0.577986560610321
+      }
+    },
+    "hh105:LS001": {
+      "B": {
+        "num_queries": 16479,
+        "nrmse": 0.6617554059677346
+      },
+      "classification_gate": {
+        "num_queries": 16479,
+        "nrmse": 0.647282632300044
+      },
+      "last_residual": {
+        "num_queries": 16479,
+        "nrmse": 0.6404605365156872
+      },
+      "last": {
+        "num_queries": 16479,
+        "nrmse": 0.6043171212220804
+      }
+    },
+    "hh105:LS016": {
+      "B": {
+        "num_queries": 21973,
+        "nrmse": 0.5614863566516114
+      },
+      "classification_gate": {
+        "num_queries": 21973,
+        "nrmse": 0.5916115910847247
+      },
+      "last_residual": {
+        "num_queries": 21973,
+        "nrmse": 0.526264604094063
+      },
+      "last": {
+        "num_queries": 21973,
+        "nrmse": 0.5641671103427903
+      }
+    },
+    "hh106:LS004": {
+      "B": {
+        "num_queries": 9642,
+        "nrmse": 0.8509084013501325
+      },
+      "classification_gate": {
+        "num_queries": 9642,
+        "nrmse": 0.8611960628292602
+      },
+      "last_residual": {
+        "num_queries": 9642,
+        "nrmse": 0.7215685277327157
+      },
+      "last": {
+        "num_queries": 9642,
+        "nrmse": 0.7599617007032667
+      }
+    },
+    "hh105:LS007": {
+      "B": {
+        "num_queries": 25053,
+        "nrmse": 0.5099361085166298
+      },
+      "classification_gate": {
+        "num_queries": 25053,
+        "nrmse": 0.5226948034773005
+      },
+      "last_residual": {
+        "num_queries": 25053,
+        "nrmse": 0.5049308579079322
+      },
+      "last": {
+        "num_queries": 25053,
+        "nrmse": 0.4892949315411636
+      }
+    },
+    "hh105:LS015": {
+      "B": {
+        "num_queries": 22305,
+        "nrmse": 0.5870099178411716
+      },
+      "classification_gate": {
+        "num_queries": 22305,
+        "nrmse": 0.6021770074760551
+      },
+      "last_residual": {
+        "num_queries": 22305,
+        "nrmse": 0.6044496999539215
+      },
+      "last": {
+        "num_queries": 22305,
+        "nrmse": 0.5688034467503702
+      }
+    },
+    "hh105:LS005": {
+      "B": {
+        "num_queries": 15232,
+        "nrmse": 0.7238967416308054
+      },
+      "classification_gate": {
+        "num_queries": 15232,
+        "nrmse": 0.7287317964642525
+      },
+      "last_residual": {
+        "num_queries": 15232,
+        "nrmse": 0.8200019958371966
+      },
+      "last": {
+        "num_queries": 15232,
+        "nrmse": 0.7469016526771284
+      }
+    },
+    "hh104:LS010": {
+      "B": {
+        "num_queries": 12027,
+        "nrmse": 0.6967376017879298
+      },
+      "classification_gate": {
+        "num_queries": 12027,
+        "nrmse": 0.6607829520674741
+      },
+      "last_residual": {
+        "num_queries": 12027,
+        "nrmse": 0.4562667729184484
+      },
+      "last": {
+        "num_queries": 12027,
+        "nrmse": 0.44699552910257834
+      }
+    },
+    "hh104:LS026": {
+      "B": {
+        "num_queries": 25624,
+        "nrmse": 0.8783355204878421
+      },
+      "classification_gate": {
+        "num_queries": 25624,
+        "nrmse": 1.001596207992552
+      },
+      "last_residual": {
+        "num_queries": 25624,
+        "nrmse": 0.9145804782199456
+      },
+      "last": {
+        "num_queries": 25624,
+        "nrmse": 0.9782793812373541
+      }
+    },
+    "hh104:LS003": {
+      "B": {
+        "num_queries": 30387,
+        "nrmse": 0.5651964082438362
+      },
+      "classification_gate": {
+        "num_queries": 30387,
+        "nrmse": 0.5966948923335038
+      },
+      "last_residual": {
+        "num_queries": 30387,
+        "nrmse": 0.5636003574603929
+      },
+      "last": {
+        "num_queries": 30387,
+        "nrmse": 0.5676937257982868
+      }
+    },
+    "hh104:LS018": {
+      "B": {
+        "num_queries": 27242,
+        "nrmse": 0.9992916595769842
+      },
+      "classification_gate": {
+        "num_queries": 27242,
+        "nrmse": 0.9465264525225903
+      },
+      "last_residual": {
+        "num_queries": 27242,
+        "nrmse": 0.8434599628246663
+      },
+      "last": {
+        "num_queries": 27242,
+        "nrmse": 0.8557415362364228
+      }
+    },
+    "hh104:LS017": {
+      "B": {
+        "num_queries": 53585,
+        "nrmse": 0.7385698854655545
+      },
+      "classification_gate": {
+        "num_queries": 53585,
+        "nrmse": 0.8333635534309922
+      },
+      "last_residual": {
+        "num_queries": 53585,
+        "nrmse": 0.7883993311218673
+      },
+      "last": {
+        "num_queries": 53585,
+        "nrmse": 0.7863638940937739
+      }
+    },
+    "hh104:LS025": {
+      "B": {
+        "num_queries": 38546,
+        "nrmse": 0.8278162278739388
+      },
+      "classification_gate": {
+        "num_queries": 38546,
+        "nrmse": 1.003909228878828
+      },
+      "last_residual": {
+        "num_queries": 38546,
+        "nrmse": 0.9800023593249966
+      },
+      "last": {
+        "num_queries": 38546,
+        "nrmse": 0.9913372519455148
+      }
+    },
+    "hh104:LS007": {
+      "B": {
+        "num_queries": 36018,
+        "nrmse": 0.6693300459811582
+      },
+      "classification_gate": {
+        "num_queries": 36018,
+        "nrmse": 0.761861870781195
+      },
+      "last_residual": {
+        "num_queries": 36018,
+        "nrmse": 0.7641099110350806
+      },
+      "last": {
+        "num_queries": 36018,
+        "nrmse": 0.7693819403706073
+      }
+    },
+    "hh104:LS022": {
+      "B": {
+        "num_queries": 52987,
+        "nrmse": 0.7590252703147533
+      },
+      "classification_gate": {
+        "num_queries": 52987,
+        "nrmse": 0.8641164662334828
+      },
+      "last_residual": {
+        "num_queries": 52987,
+        "nrmse": 0.9343481905217745
+      },
+      "last": {
+        "num_queries": 52987,
+        "nrmse": 1.0512381783841775
+      }
+    },
+    "hh104:LS019": {
+      "B": {
+        "num_queries": 25635,
+        "nrmse": 0.7437634335749486
+      },
+      "classification_gate": {
+        "num_queries": 25635,
+        "nrmse": 0.9371498113902031
+      },
+      "last_residual": {
+        "num_queries": 25635,
+        "nrmse": 0.8056745632944879
+      },
+      "last": {
+        "num_queries": 25635,
+        "nrmse": 0.9129936311825306
+      }
+    },
+    "hh104:LS005": {
+      "B": {
+        "num_queries": 30149,
+        "nrmse": 0.838297100560038
+      },
+      "classification_gate": {
+        "num_queries": 30149,
+        "nrmse": 0.9497270711374021
+      },
+      "last_residual": {
+        "num_queries": 30149,
+        "nrmse": 0.8858197397133605
+      },
+      "last": {
+        "num_queries": 30149,
+        "nrmse": 0.9079200346661099
+      }
+    },
+    "hh104:LS002": {
+      "B": {
+        "num_queries": 24125,
+        "nrmse": 1.2667388300174194
+      },
+      "classification_gate": {
+        "num_queries": 24125,
+        "nrmse": 1.471505890765522
+      },
+      "last_residual": {
+        "num_queries": 24125,
+        "nrmse": 1.2289318803801714
+      },
+      "last": {
+        "num_queries": 24125,
+        "nrmse": 1.2455981975359478
+      }
+    },
+    "hh104:LS015": {
+      "B": {
+        "num_queries": 53607,
+        "nrmse": 0.635248538049767
+      },
+      "classification_gate": {
+        "num_queries": 53607,
+        "nrmse": 0.68284087295371
+      },
+      "last_residual": {
+        "num_queries": 53607,
+        "nrmse": 0.6136150448893328
+      },
+      "last": {
+        "num_queries": 53607,
+        "nrmse": 0.6139637194420838
+      }
+    },
+    "hh104:LS013": {
+      "B": {
+        "num_queries": 23786,
+        "nrmse": 0.8252486705461629
+      },
+      "classification_gate": {
+        "num_queries": 23786,
+        "nrmse": 0.9940565253380693
+      },
+      "last_residual": {
+        "num_queries": 23786,
+        "nrmse": 0.8923882895362314
+      },
+      "last": {
+        "num_queries": 23786,
+        "nrmse": 0.9037378399517516
+      }
+    },
+    "hh104:LS020": {
+      "B": {
+        "num_queries": 16535,
+        "nrmse": 0.7512953222663961
+      },
+      "classification_gate": {
+        "num_queries": 16535,
+        "nrmse": 0.8064936604726781
+      },
+      "last_residual": {
+        "num_queries": 16535,
+        "nrmse": 0.7946268755493774
+      },
+      "last": {
+        "num_queries": 16535,
+        "nrmse": 0.7971689316805523
+      }
+    },
+    "hh104:LS006": {
+      "B": {
+        "num_queries": 22289,
+        "nrmse": 0.7768921797936944
+      },
+      "classification_gate": {
+        "num_queries": 22289,
+        "nrmse": 0.8565491443469375
+      },
+      "last_residual": {
+        "num_queries": 22289,
+        "nrmse": 0.8117765449200641
+      },
+      "last": {
+        "num_queries": 22289,
+        "nrmse": 0.8202212802242562
+      }
+    },
+    "hh104:LS001": {
+      "B": {
+        "num_queries": 28397,
+        "nrmse": 1.418066678574825
+      },
+      "classification_gate": {
+        "num_queries": 28397,
+        "nrmse": 1.7611254381408143
+      },
+      "last_residual": {
+        "num_queries": 28397,
+        "nrmse": 1.7257402566458788
+      },
+      "last": {
+        "num_queries": 28397,
+        "nrmse": 1.693739058129106
+      }
+    },
+    "hh104:LS023": {
+      "B": {
+        "num_queries": 10194,
+        "nrmse": 0.7744083227537095
+      },
+      "classification_gate": {
+        "num_queries": 10194,
+        "nrmse": 0.8915232159929313
+      },
+      "last_residual": {
+        "num_queries": 10194,
+        "nrmse": 0.835340937892697
+      },
+      "last": {
+        "num_queries": 10194,
+        "nrmse": 0.8525360077093094
+      }
+    },
+    "hh104:LS012": {
+      "B": {
+        "num_queries": 38163,
+        "nrmse": 0.8570320296337731
+      },
+      "classification_gate": {
+        "num_queries": 38163,
+        "nrmse": 1.017169084798028
+      },
+      "last_residual": {
+        "num_queries": 38163,
+        "nrmse": 0.8479948457707225
+      },
+      "last": {
+        "num_queries": 38163,
+        "nrmse": 0.8602742545717971
+      }
+    },
+    "hh104:LS016": {
+      "B": {
+        "num_queries": 25918,
+        "nrmse": 0.9478848653813652
+      },
+      "classification_gate": {
+        "num_queries": 25918,
+        "nrmse": 1.136846703437313
+      },
+      "last_residual": {
+        "num_queries": 25918,
+        "nrmse": 1.211673945394525
+      },
+      "last": {
+        "num_queries": 25918,
+        "nrmse": 1.1894724502611147
+      }
+    },
+    "hh104:LS021": {
+      "B": {
+        "num_queries": 33107,
+        "nrmse": 0.7047070395092125
+      },
+      "classification_gate": {
+        "num_queries": 33107,
+        "nrmse": 0.7783334321912329
+      },
+      "last_residual": {
+        "num_queries": 33107,
+        "nrmse": 0.7367822092165295
+      },
+      "last": {
+        "num_queries": 33107,
+        "nrmse": 0.7465698106874448
+      }
+    },
+    "hh104:LS004": {
+      "B": {
+        "num_queries": 21353,
+        "nrmse": 1.1356876468601864
+      },
+      "classification_gate": {
+        "num_queries": 21353,
+        "nrmse": 1.2528788399410982
+      },
+      "last_residual": {
+        "num_queries": 21353,
+        "nrmse": 1.0513418497229952
+      },
+      "last": {
+        "num_queries": 21353,
+        "nrmse": 1.088527450396256
+      }
+    },
+    "hh104:LS024": {
+      "B": {
+        "num_queries": 36624,
+        "nrmse": 3.0340456997418856
+      },
+      "classification_gate": {
+        "num_queries": 36624,
+        "nrmse": 3.894820301019503
+      },
+      "last_residual": {
+        "num_queries": 36624,
+        "nrmse": 4.324167300571216
+      },
+      "last": {
+        "num_queries": 36624,
+        "nrmse": 4.165079579833084
+      }
+    },
+    "hh104:LS009": {
+      "B": {
+        "num_queries": 4770,
+        "nrmse": 1.0605495789492252
+      },
+      "classification_gate": {
+        "num_queries": 4770,
+        "nrmse": 1.1947880116252274
+      },
+      "last_residual": {
+        "num_queries": 4770,
+        "nrmse": 1.191611685023723
+      },
+      "last": {
+        "num_queries": 4770,
+        "nrmse": 1.2330939657767674
+      }
+    },
+    "hh104:LS011": {
+      "B": {
+        "num_queries": 10086,
+        "nrmse": 0.9888986234416822
+      },
+      "classification_gate": {
+        "num_queries": 10086,
+        "nrmse": 1.201153602781407
+      },
+      "last_residual": {
+        "num_queries": 10086,
+        "nrmse": 1.0035999528106476
+      },
+      "last": {
+        "num_queries": 10086,
+        "nrmse": 1.0727954756338969
+      }
+    },
+    "hh104:LS027": {
+      "B": {
+        "num_queries": 8373,
+        "nrmse": 1.0665110933306508
+      },
+      "classification_gate": {
+        "num_queries": 8373,
+        "nrmse": 1.4581166150607623
+      },
+      "last_residual": {
+        "num_queries": 8373,
+        "nrmse": 1.2413676471249204
+      },
+      "last": {
+        "num_queries": 8373,
+        "nrmse": 1.5897636181661075
+      }
+    }
+  }
+}

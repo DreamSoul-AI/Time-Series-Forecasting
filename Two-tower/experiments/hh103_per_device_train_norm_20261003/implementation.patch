@@ -1,0 +1,185 @@
+--- a/src/casas/data_module.py
++++ b/src/casas/data_module.py
+@@ -89,6 +89,9 @@
+     # 可选：词表与逐设备归一化统计改从该 CSV 推导（例如含全部房屋的合并 train），
+     # 训练样本仍只来自 train_csv。用于 held-out 房屋零样本：其设备不在 train_csv 里。
+     vocab_stats_csv: Optional[str | List[str]] = None
++    # Explicit train-period calibration references, separate from the metadata vocab.
++    # Only per_device mode supports this. References never become training examples.
++    normalization_stats_csv: Optional[str | List[str]] = None
+     # strict_source_stats 模式下的独立设备元数据词表（不从任何 split 的读数推导）。
+     sensor_vocab_names: Optional[List[str]] = None
+     strict_source_stats: bool = False
+@@ -316,15 +319,24 @@
+                 "strict_source_stats=True forbids vocab_stats_csv; "
+                 "statistics must come from train_csv only."
+             )
++        if self.cfg.normalization_stats_csv is not None:
++            raise ValueError(
++                "strict_source_stats=True forbids normalization_stats_csv; "
++                "target-history calibration must use a separately named protocol."
++            )
+         if str(self.cfg.value_normalization).lower() not in {"global", "context"}:
+             raise ValueError(
+                 "strict_source_stats=True requires value_normalization='global' or 'context'."
+             )
+ 
++        return self._validate_metadata_vocab(train_df, val_df, test_df)
++
++    def _validate_metadata_vocab(self, train_df, val_df, test_df) -> List[str]:
++        """Validate device identities without deriving the vocabulary from readings."""
+         raw_names = self.cfg.sensor_vocab_names
+         if not isinstance(raw_names, (list, tuple)) or not raw_names:
+             raise ValueError(
+-                "strict_source_stats=True requires a non-empty sensor_vocab_names list."
++                "Explicit metadata vocabulary requires a non-empty sensor_vocab_names list."
+             )
+         names = []
+         for name in raw_names:
+@@ -355,6 +367,47 @@
+             )
+         return names
+ 
++    def _csv_paths(self, filenames) -> List[str]:
++        names = [filenames] if isinstance(filenames, str) else filenames
++        if not isinstance(names, list) or not names or any(
++            not isinstance(name, str) or not name.strip() for name in names
++        ):
++            raise ValueError("CSV references must be a non-empty filename or list of filenames")
++        return [os.path.realpath(os.path.join(self.cfg.data_dir, name)) for name in names]
++
++    def _validate_explicit_normalization_config(self):
++        if self.cfg.strict_source_stats:
++            raise ValueError("strict_source_stats=True forbids normalization_stats_csv")
++        if self.cfg.vocab_stats_csv is not None:
++            raise ValueError("normalization_stats_csv cannot be combined with vocab_stats_csv")
++        if not self.cfg.normalize_values or self.cfg.value_normalization.lower() != "per_device":
++            raise ValueError("normalization_stats_csv requires normalize_values=True and per_device mode")
++        if self.cfg.dataset_mode != "event_query":
++            raise ValueError("Explicit train-period calibration currently requires event_query mode")
++        references = self._csv_paths(self.cfg.normalization_stats_csv)
++        if len(references) != len(set(references)):
++            raise ValueError("normalization_stats_csv contains duplicate reference files")
++        evaluation = set(self._csv_paths(self.cfg.val_csv) + self._csv_paths(self.cfg.test_csv))
++        if set(references) & evaluation:
++            raise ValueError("normalization_stats_csv must not reference val/test files")
++        if not set(self._csv_paths(self.cfg.train_csv)).issubset(references):
++            raise ValueError("normalization_stats_csv must include all source train_csv files")
++
++    def _validate_explicit_stats(self, stats_df, train_df, val_df, test_df):
++        """Never silently fall back to pooled statistics for a real device in this protocol."""
++        key = self._resolve_sensor_key()
++        values = pd.to_numeric(stats_df[self._resolve_value_key()], errors="coerce")
++        if not np.isfinite(values.to_numpy(dtype=np.float64)).all():
++            raise ValueError("normalization_stats_csv contains missing or non-finite readings")
++        available = set(stats_df[key].astype(str))
++        missing = {
++            split: sorted(set(frame[key].astype(str)) - available)
++            for split, frame in (("train", train_df), ("val", val_df), ("test", test_df))
++        }
++        missing = {split: names for split, names in missing.items() if names}
++        if missing:
++            raise ValueError(f"Missing per-device training statistics: {missing}")
++
+     def _build_sensor_vocab(self, df: pd.DataFrame) -> Dict[str, int]:
+         """Build a shared sensor vocab (matches SingleDeviceForecastDataset._prepare_events)."""
+         sensor_key = self._resolve_sensor_key()
+@@ -370,18 +423,26 @@
+     def setup(self):
+         train_df = self._load_csv(self.cfg.train_csv)
+         strict_names = None
+-        if self.cfg.strict_source_stats:
++        explicit_stats = self.cfg.normalization_stats_csv is not None
++        if explicit_stats:
++            self._validate_explicit_normalization_config()
++        if self.cfg.strict_source_stats or explicit_stats:
+             # Load eval splits only to validate their device names. Their values are
+             # never passed to either statistics computation below.
+             val_df = self._load_csv(self.cfg.val_csv)
+             test_df = self._load_csv(self.cfg.test_csv)
+-            strict_names = self._validate_strict_source_config(
+-                train_df, val_df, test_df
+-            )
++            validator = (
++                self._validate_strict_source_config
++                if self.cfg.strict_source_stats else self._validate_metadata_vocab
++            )
++            strict_names = validator(train_df, val_df, test_df)
+ 
+         # 默认沿用历史行为；strict 模式固定只使用本 run 的 train_csv。
+         stats_df = train_df
+-        if not self.cfg.strict_source_stats and self.cfg.vocab_stats_csv:
++        if explicit_stats:
++            stats_df = self._load_csv(self.cfg.normalization_stats_csv)
++            self._validate_explicit_stats(stats_df, train_df, val_df, test_df)
++        elif not self.cfg.strict_source_stats and self.cfg.vocab_stats_csv:
+             stats_df = self._load_csv(self.cfg.vocab_stats_csv)
+         if self.cfg.normalize_values:
+             mode = str(self.cfg.value_normalization).lower()
+@@ -399,7 +460,10 @@
+                     )
+                 else:
+                     # event_query 模式没有单一目标设备，缺失统计时退回全局统计。
+-                    self.value_mean, self.value_std = self._compute_value_stats(stats_df)
++                    # Calibration readings must not change source training fallback statistics.
++                    self.value_mean, self.value_std = self._compute_value_stats(
++                        train_df if explicit_stats else stats_df
++                    )
+             else:
+                 # global 与 context 都只需要源 train 的全局统计（context 模式拿它做回退）。
+                 self.value_mean, self.value_std = self._compute_value_stats(stats_df)
+@@ -407,7 +471,7 @@
+ 
+         # Build a shared vocab before constructing datasets so that all splits and
+         # multi-target sub-datasets use identical sensor indices.
+-        if self.cfg.strict_source_stats:
++        if self.cfg.strict_source_stats or explicit_stats:
+             self.sensor_vocab = self._build_sensor_vocab_from_names(strict_names)
+         elif self.cfg.dataset_mode == "single_device_forecast":
+             self.sensor_vocab = self._build_sensor_vocab(train_df)
+@@ -419,11 +483,11 @@
+         if self.sensor_vocab is None:
+             self.sensor_vocab = self.train_dataset.sensor_vocab
+ 
+-        if not self.cfg.strict_source_stats:
++        if not (self.cfg.strict_source_stats or explicit_stats):
+             val_df = self._load_csv(self.cfg.val_csv)
+         self.val_dataset = self._build_dataset(val_df, split="eval")
+ 
+-        if not self.cfg.strict_source_stats:
++        if not (self.cfg.strict_source_stats or explicit_stats):
+             test_df = self._load_csv(self.cfg.test_csv)
+         self.test_dataset = self._build_dataset(test_df, split="test")
+ 
+--- a/src/train.py
++++ b/src/train.py
+@@ -228,6 +228,7 @@
+         context_norm_std_floor_ratio=float(data_cfg.get('context_norm_std_floor_ratio', 1.0)),
+         pad_context_to_max=bool(data_cfg.get('pad_context_to_max', False)),
+         vocab_stats_csv=data_cfg.get('vocab_stats_csv', None),
++        normalization_stats_csv=data_cfg.get('normalization_stats_csv', None),
+         sensor_vocab_names=data_cfg.get('sensor_vocab_names', None),
+         strict_source_stats=bool(data_cfg.get('strict_source_stats', False)),
+     )
+@@ -875,6 +876,12 @@
+             'validation_metric': 'RMSE',
+             'regression_loss': criterion.cfg.regression_type,
+             'normalize_values': data_module.cfg.normalize_values,
++            'value_normalization': data_module.cfg.value_normalization,
++            'normalization_stats_csv': data_module.cfg.normalization_stats_csv,
++            'per_device_stats': {
++                name: {'mean': mean, 'std': std}
++                for name, (mean, std) in sorted(data_module.value_stats_by_sensor.items())
++            },
+             'value_mean': data_module.value_mean,
+             'value_std': data_module.value_std,
+             'start_time': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+@@ -1131,6 +1138,8 @@
+         'normalization': {
+             'enabled': data_module.cfg.normalize_values,
+             'mode': data_module.cfg.value_normalization,
++            'stats_reference_csv': data_module.cfg.normalization_stats_csv,
++            'strict_source_stats': data_module.cfg.strict_source_stats,
+             'value_mean': data_module.value_mean,
+             'value_std': data_module.value_std,
+             'per_device_stats': {

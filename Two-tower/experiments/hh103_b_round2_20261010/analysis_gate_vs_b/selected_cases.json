@@ -1,0 +1,49 @@
+{
+  "rule": "At least 4 future points. Stable max delta<=.25; changing mean delta>.5; wrong gate rate>=.5; LS008 reference. Choose closest to median specified measure within each eligible set, tie-break by sample/device; do not connect overlapping forecast windows.",
+  "cases": [
+    {
+      "sample_id": 624,
+      "device_name": "hh103:LS007",
+      "n": 4,
+      "max_delta": 0.16321067471425044,
+      "mean_delta": 0.08160533735712522,
+      "wrong_fraction": 1.0,
+      "gated_mse": 0.007846364443840658,
+      "median_distance": 0.00035333479211061003,
+      "kind": "Stable window"
+    },
+    {
+      "sample_id": 307,
+      "device_name": "hh103:LS004",
+      "n": 7,
+      "max_delta": 1.0403718108644726,
+      "mean_delta": 0.7338336880204762,
+      "wrong_fraction": 0.14285714285714285,
+      "gated_mse": 0.1947253992696128,
+      "median_distance": 0.0,
+      "kind": "Changing window"
+    },
+    {
+      "sample_id": 867,
+      "device_name": "hh103:LS005",
+      "n": 4,
+      "max_delta": 0.2116594464206051,
+      "mean_delta": 0.10582972321030255,
+      "wrong_fraction": 1.0,
+      "gated_mse": 0.1433170848876523,
+      "median_distance": 0.0,
+      "kind": "Frequent wrong gate decisions"
+    },
+    {
+      "sample_id": 192,
+      "device_name": "hh103:LS008",
+      "n": 16,
+      "max_delta": 3.6084950435322085,
+      "mean_delta": 0.2505899335786256,
+      "wrong_fraction": 0.0625,
+      "gated_mse": 0.8152626014311751,
+      "median_distance": 0.0035798561939803797,
+      "kind": "LS008 reference"
+    }
+  ]
+}

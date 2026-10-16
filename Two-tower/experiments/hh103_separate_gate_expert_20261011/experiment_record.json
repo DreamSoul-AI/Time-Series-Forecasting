@@ -1,0 +1,30 @@
+{
+  "status": "completed",
+  "training_started": true,
+  "server_gpu_available_at_check": true,
+  "confirmed": {
+    "experiments_are_independent": true,
+    "from_scratch": true,
+    "base": "B architecture and normalization",
+    "change_label": "abs(raw_future - raw_last) > 0.5 * fixed_device_training_std",
+    "gate_only": "Only BCE, shared backbone and classifier trainable, no MSE or combined forecasting evaluation",
+    "change_only": "Original B direct prediction; mean MSE only on changed query points, after sample inverse in fixed training-z units",
+    "no_history": "Excluded from change labels and both training objectives; reported separately at evaluation",
+    "empty_batch": "No optimizer step",
+    "selection": "Gate source-val BCE; regressor source-val changed-query nRMSE",
+    "controls": "seed=2, batch=64, Adam lr=8e-6 wd=.05, StepLR10 gamma=.1, max_epochs=20 patience=10",
+    "production_launcher": "launch.sh runs sequentially after GPU preflight"
+  },
+  "pending": [],
+  "launcher_pid": 1277,
+  "launched_at": "2026-10-11T05:39:16.863050+08:00",
+  "training_pid": null,
+  "verified_at": "2026-10-12T00:18:22.315151+08:00",
+  "arms": {
+    "gate_only": "completed_20_epochs_best19",
+    "change_only": "completed_19_epochs_best9_early_stop"
+  },
+  "gpu_preflight": "passed_both_batch64",
+  "gate_test_note": "At probability threshold .5: TP2 FP1 FN11067 TN48965; independently verified exported CSV.",
+  "finished_at": "2026-10-11T16:46:56.082431+08:00"
+}

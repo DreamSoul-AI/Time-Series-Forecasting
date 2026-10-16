@@ -1,0 +1,3171 @@
+{
+  "protocol": "G3 frozen D pilot",
+  "target_test_scored_after_source_val_selection": true,
+  "original_mse": {
+    "val": {
+      "n": 2784118,
+      "raw_n": 2784118,
+      "raw_num_points": 2784118,
+      "pooled_nrmse": 1.2599060449716206,
+      "macro_nrmse": 1.2093249272718307,
+      "pooled_num_points": 2766587,
+      "macro_num_devices": 101,
+      "rmse": 11.552282817441197,
+      "mae": 8.089556761555851,
+      "reference_devices": 106,
+      "evaluated_devices": 102,
+      "excluded_devices": [
+        {
+          "device_name": "hh102:LS024",
+          "reason": "missing_reference",
+          "reference_std": null,
+          "num_queries": 17531
+        }
+      ],
+      "per_device": {
+        "hh101:LS001": {
+          "n": 14253,
+          "rmse": 5.676771960512078,
+          "mae": 4.622158529548856,
+          "nrmse": 0.772848155501249,
+          "reference_std": 7.345261705166746,
+          "normalized_num_queries": 14253
+        },
+        "hh101:LS002": {
+          "n": 18031,
+          "rmse": 7.799387347379715,
+          "mae": 6.715209560659799,
+          "nrmse": 1.2885400296441576,
+          "reference_std": 6.052887118713408,
+          "normalized_num_queries": 18031
+        },
+        "hh101:LS003": {
+          "n": 47874,
+          "rmse": 7.439878445941708,
+          "mae": 6.460266996676021,
+          "nrmse": 1.2079757935011297,
+          "reference_std": 6.158963189467878,
+          "normalized_num_queries": 47874
+        },
+        "hh101:LS004": {
+          "n": 15796,
+          "rmse": 6.943201896658097,
+          "mae": 5.673846161978309,
+          "nrmse": 0.8111166602316755,
+          "reference_std": 8.560053364795815,
+          "normalized_num_queries": 15796
+        },
+        "hh101:LS005": {
+          "n": 17245,
+          "rmse": 7.352775127721395,
+          "mae": 5.81148500666476,
+          "nrmse": 0.649350676426919,
+          "reference_std": 11.32327322453927,
+          "normalized_num_queries": 17245
+        },
+        "hh101:LS006": {
+          "n": 14755,
+          "rmse": 32.160431808644184,
+          "mae": 28.77459438851388,
+          "nrmse": 1.1188719951197266,
+          "reference_std": 28.74362031485363,
+          "normalized_num_queries": 14755
+        },
+        "hh101:LS008": {
+          "n": 42850,
+          "rmse": 10.386894119127453,
+          "mae": 8.640383388915446,
+          "nrmse": 0.7014175083514665,
+          "reference_std": 14.808432916850977,
+          "normalized_num_queries": 42850
+        },
+        "hh101:LS009": {
+          "n": 19543,
+          "rmse": 7.633753296493894,
+          "mae": 5.6732623767311114,
+          "nrmse": 0.6047466567621415,
+          "reference_std": 12.6230599394556,
+          "normalized_num_queries": 19543
+        },
+        "hh101:LS010": {
+          "n": 14500,
+          "rmse": 5.464927193766544,
+          "mae": 4.505354062113269,
+          "nrmse": 0.7078054118306665,
+          "reference_std": 7.720945760547474,
+          "normalized_num_queries": 14500
+        },
+        "hh101:LS011": {
+          "n": 15356,
+          "rmse": 7.500191287368044,
+          "mae": 6.079159964928872,
+          "nrmse": 0.7733457431869935,
+          "reference_std": 9.698367584541694,
+          "normalized_num_queries": 15356
+        },
+        "hh101:LS012": {
+          "n": 20559,
+          "rmse": 8.517400384644152,
+          "mae": 6.918677778998738,
+          "nrmse": 0.5718632100868926,
+          "reference_std": 14.894121941066926,
+          "normalized_num_queries": 20559
+        },
+        "hh101:LS013": {
+          "n": 21709,
+          "rmse": 7.812561713992719,
+          "mae": 6.333270610111895,
+          "nrmse": 0.5751752363657666,
+          "reference_std": 13.582924333384438,
+          "normalized_num_queries": 21709
+        },
+        "hh101:LS014": {
+          "n": 31215,
+          "rmse": 8.705416815348368,
+          "mae": 6.56865663343604,
+          "nrmse": 0.6125532379766261,
+          "reference_std": 14.21169014484999,
+          "normalized_num_queries": 31215
+        },
+        "hh101:LS015": {
+          "n": 74577,
+          "rmse": 16.791630473197483,
+          "mae": 13.73157285172428,
+          "nrmse": 0.6743641277961986,
+          "reference_std": 24.899946158275085,
+          "normalized_num_queries": 74577
+        },
+        "hh101:LS016": {
+          "n": 43508,
+          "rmse": 8.866163099023227,
+          "mae": 7.040676316301361,
+          "nrmse": 0.9603959369365448,
+          "reference_std": 9.231779059066376,
+          "normalized_num_queries": 43508
+        },
+        "hh102:LS001": {
+          "n": 33017,
+          "rmse": 7.949582307699831,
+          "mae": 6.46888455447168,
+          "nrmse": 1.9444210962214514,
+          "reference_std": 4.088405707564102,
+          "normalized_num_queries": 33017
+        },
+        "hh102:LS002": {
+          "n": 29241,
+          "rmse": 5.94422264742356,
+          "mae": 4.550635467862746,
+          "nrmse": 1.1918202531254665,
+          "reference_std": 4.9875160552400795,
+          "normalized_num_queries": 29241
+        },
+        "hh102:LS003": {
+          "n": 79121,
+          "rmse": 7.007582997685595,
+          "mae": 5.542071780041582,
+          "nrmse": 0.8835500836456035,
+          "reference_std": 7.9311666960312035,
+          "normalized_num_queries": 79121
+        },
+        "hh102:LS004": {
+          "n": 28022,
+          "rmse": 6.744140436801387,
+          "mae": 5.451795872150639,
+          "nrmse": 0.9176955470639685,
+          "reference_std": 7.348995490256294,
+          "normalized_num_queries": 28022
+        },
+        "hh102:LS006": {
+          "n": 33178,
+          "rmse": 7.81020182118424,
+          "mae": 6.265729882990346,
+          "nrmse": 0.8674540942472989,
+          "reference_std": 9.003590936948948,
+          "normalized_num_queries": 33178
+        },
+        "hh102:LS008": {
+          "n": 85652,
+          "rmse": 8.711935559692675,
+          "mae": 6.704871773580609,
+          "nrmse": 0.8022969774982868,
+          "reference_std": 10.858741593241612,
+          "normalized_num_queries": 85652
+        },
+        "hh102:LS009": {
+          "n": 111352,
+          "rmse": 19.18646092093859,
+          "mae": 13.648974478899966,
+          "nrmse": 1.1341956909499433,
+          "reference_std": 16.916358503239426,
+          "normalized_num_queries": 111352
+        },
+        "hh102:LS010": {
+          "n": 36487,
+          "rmse": 7.36608290282612,
+          "mae": 6.12956458810592,
+          "nrmse": 1.0115479971106964,
+          "reference_std": 7.281990497599719,
+          "normalized_num_queries": 36487
+        },
+        "hh102:LS011": {
+          "n": 22567,
+          "rmse": 6.164080934188417,
+          "mae": 4.813308921624979,
+          "nrmse": 1.6543469592249498,
+          "reference_std": 3.7259904277130875,
+          "normalized_num_queries": 22567
+        },
+        "hh102:LS012": {
+          "n": 22559,
+          "rmse": 8.901719670997652,
+          "mae": 7.148176315664753,
+          "nrmse": 2.6312375714872127,
+          "reference_std": 3.3830923393079533,
+          "normalized_num_queries": 22559
+        },
+        "hh102:LS013": {
+          "n": 235409,
+          "rmse": 10.118348883487299,
+          "mae": 6.4494063816714124,
+          "nrmse": 0.9966267993685417,
+          "reference_std": 10.152595625462048,
+          "normalized_num_queries": 235409
+        },
+        "hh102:LS014": {
+          "n": 41751,
+          "rmse": 8.737763016527117,
+          "mae": 7.2378000047791575,
+          "nrmse": 1.328239304860016,
+          "reference_std": 6.57845539170217,
+          "normalized_num_queries": 41751
+        },
+        "hh102:LS015": {
+          "n": 16343,
+          "rmse": 6.41343503821288,
+          "mae": 5.194908277470399,
+          "nrmse": 1.3492698794099314,
+          "reference_std": 4.753263328621574,
+          "normalized_num_queries": 16343
+        },
+        "hh102:LS016": {
+          "n": 21796,
+          "rmse": 6.2638248908479754,
+          "mae": 5.1477683760481465,
+          "nrmse": 1.4625189233368223,
+          "reference_std": 4.282901773712913,
+          "normalized_num_queries": 21796
+        },
+        "hh102:LS017": {
+          "n": 23640,
+          "rmse": 8.293510551939777,
+          "mae": 6.804882546649165,
+          "nrmse": 2.247038068220528,
+          "reference_std": 3.690863394454,
+          "normalized_num_queries": 23640
+        },
+        "hh102:LS018": {
+          "n": 19661,
+          "rmse": 8.247160372305913,
+          "mae": 6.614811526547309,
+          "nrmse": 3.811596957675336,
+          "reference_std": 2.1637021080360483,
+          "normalized_num_queries": 19661
+        },
+        "hh102:LS019": {
+          "n": 19538,
+          "rmse": 8.111488874360866,
+          "mae": 6.7584477897700275,
+          "nrmse": 2.189847014561104,
+          "reference_std": 3.7041349557410044,
+          "normalized_num_queries": 19538
+        },
+        "hh102:LS020": {
+          "n": 64119,
+          "rmse": 8.719128641281252,
+          "mae": 7.343720908106897,
+          "nrmse": 1.7656848950952295,
+          "reference_std": 4.938100034440743,
+          "normalized_num_queries": 64119
+        },
+        "hh102:LS021": {
+          "n": 17910,
+          "rmse": 8.763950470420408,
+          "mae": 7.613226652491499,
+          "nrmse": 2.4519407950809398,
+          "reference_std": 3.574291225955603,
+          "normalized_num_queries": 17910
+        },
+        "hh102:LS022": {
+          "n": 22881,
+          "rmse": 9.476393759444992,
+          "mae": 8.076015069619023,
+          "nrmse": 3.5519001858391066,
+          "reference_std": 2.6679786209156306,
+          "normalized_num_queries": 22881
+        },
+        "hh102:LS023": {
+          "n": 3330,
+          "rmse": 10.465018046659688,
+          "mae": 6.958684600509323,
+          "nrmse": 1.2669663233688944,
+          "reference_std": 8.25990229861276,
+          "normalized_num_queries": 3330
+        },
+        "hh102:LS024": {
+          "n": 17531,
+          "rmse": 30.20608273388587,
+          "mae": 27.833441205879062,
+          "nrmse": null,
+          "reference_std": null,
+          "normalized_num_queries": 0
+        },
+        "hh104:LS001": {
+          "n": 28397,
+          "rmse": 7.642628163251219,
+          "mae": 5.9726586456546,
+          "nrmse": 1.2222285847932575,
+          "reference_std": 6.253026854664821,
+          "normalized_num_queries": 28397
+        },
+        "hh104:LS002": {
+          "n": 24125,
+          "rmse": 6.302368580593986,
+          "mae": 5.317816547769339,
+          "nrmse": 1.4824304346508959,
+          "reference_std": 4.251375601363823,
+          "normalized_num_queries": 24125
+        },
+        "hh104:LS003": {
+          "n": 30387,
+          "rmse": 5.647532654226917,
+          "mae": 4.753168050340609,
+          "nrmse": 1.100178246736879,
+          "reference_std": 5.133288783865214,
+          "normalized_num_queries": 30387
+        },
+        "hh104:LS004": {
+          "n": 21353,
+          "rmse": 6.84946176343064,
+          "mae": 5.8073811786312,
+          "nrmse": 1.7114934401302135,
+          "reference_std": 4.002037987892913,
+          "normalized_num_queries": 21353
+        },
+        "hh104:LS005": {
+          "n": 30149,
+          "rmse": 6.515119430117471,
+          "mae": 5.214698987306222,
+          "nrmse": 0.8872746084566563,
+          "reference_std": 7.342844445250162,
+          "normalized_num_queries": 30149
+        },
+        "hh104:LS006": {
+          "n": 22289,
+          "rmse": 7.871458798745477,
+          "mae": 6.336533367727416,
+          "nrmse": 0.8031995553138728,
+          "reference_std": 9.800128432179577,
+          "normalized_num_queries": 22289
+        },
+        "hh104:LS007": {
+          "n": 36018,
+          "rmse": 5.691465552934945,
+          "mae": 4.710485899995821,
+          "nrmse": 0.8522520717503999,
+          "reference_std": 6.678148099124611,
+          "normalized_num_queries": 36018
+        },
+        "hh104:LS009": {
+          "n": 4770,
+          "rmse": 17.44947828521856,
+          "mae": 16.364866486035552,
+          "nrmse": 1.7345448147825882,
+          "reference_std": 10.059975468207039,
+          "normalized_num_queries": 4770
+        },
+        "hh104:LS010": {
+          "n": 12027,
+          "rmse": 22.216781339839894,
+          "mae": 20.925709972459302,
+          "nrmse": 1.5481513459995386,
+          "reference_std": 14.350522897679614,
+          "normalized_num_queries": 12027
+        },
+        "hh104:LS011": {
+          "n": 10086,
+          "rmse": 8.796309846255042,
+          "mae": 7.57034682650758,
+          "nrmse": 1.3590895026212246,
+          "reference_std": 6.472207922502478,
+          "normalized_num_queries": 10086
+        },
+        "hh104:LS012": {
+          "n": 38163,
+          "rmse": 7.916178395783561,
+          "mae": 6.478075932785453,
+          "nrmse": 1.0011135075195101,
+          "reference_std": 7.907373475958506,
+          "normalized_num_queries": 38163
+        },
+        "hh104:LS013": {
+          "n": 23786,
+          "rmse": 5.241642754682447,
+          "mae": 4.28554905620624,
+          "nrmse": 1.0329706609815215,
+          "reference_std": 5.07433846156083,
+          "normalized_num_queries": 23786
+        },
+        "hh104:LS015": {
+          "n": 53607,
+          "rmse": 11.074708150139113,
+          "mae": 9.101565366964845,
+          "nrmse": 0.8480394378318711,
+          "reference_std": 13.059190004716196,
+          "normalized_num_queries": 53607
+        },
+        "hh104:LS016": {
+          "n": 25918,
+          "rmse": 7.769484489078877,
+          "mae": 6.7511473770209305,
+          "nrmse": 1.1415234881009773,
+          "reference_std": 6.806241457198647,
+          "normalized_num_queries": 25918
+        },
+        "hh104:LS017": {
+          "n": 53585,
+          "rmse": 11.620019210971895,
+          "mae": 9.117972695276876,
+          "nrmse": 0.925182122905697,
+          "reference_std": 12.559710054142837,
+          "normalized_num_queries": 53585
+        },
+        "hh104:LS018": {
+          "n": 27242,
+          "rmse": 10.180636264284427,
+          "mae": 8.903297296994129,
+          "nrmse": 1.2848298375459706,
+          "reference_std": 7.923723412066361,
+          "normalized_num_queries": 27242
+        },
+        "hh104:LS019": {
+          "n": 25635,
+          "rmse": 33.64702352945111,
+          "mae": 32.13122582830879,
+          "nrmse": 1.2424858360904272,
+          "reference_std": 27.080408123865574,
+          "normalized_num_queries": 25635
+        },
+        "hh104:LS020": {
+          "n": 16535,
+          "rmse": 7.8912656818862885,
+          "mae": 6.677804054765496,
+          "nrmse": 0.8510011710371531,
+          "reference_std": 9.272919885960734,
+          "normalized_num_queries": 16535
+        },
+        "hh104:LS021": {
+          "n": 33107,
+          "rmse": 6.353949656508767,
+          "mae": 5.4421206123535715,
+          "nrmse": 0.8977668487171255,
+          "reference_std": 7.077505329572281,
+          "normalized_num_queries": 33107
+        },
+        "hh104:LS022": {
+          "n": 52987,
+          "rmse": 15.022628267388367,
+          "mae": 12.777864230262477,
+          "nrmse": 1.6397991458761514,
+          "reference_std": 9.161261185656805,
+          "normalized_num_queries": 52987
+        },
+        "hh104:LS023": {
+          "n": 10194,
+          "rmse": 10.370127553564483,
+          "mae": 9.350795754549994,
+          "nrmse": 0.8587006499111448,
+          "reference_std": 12.07653395235877,
+          "normalized_num_queries": 10194
+        },
+        "hh104:LS024": {
+          "n": 36624,
+          "rmse": 19.170255024100214,
+          "mae": 11.749981747750581,
+          "nrmse": 2.125306413857882,
+          "reference_std": 9.019995845823539,
+          "normalized_num_queries": 36624
+        },
+        "hh104:LS025": {
+          "n": 38546,
+          "rmse": 6.5772835082330205,
+          "mae": 5.45288844381477,
+          "nrmse": 0.8016769375293823,
+          "reference_std": 8.204406538752346,
+          "normalized_num_queries": 38546
+        },
+        "hh104:LS026": {
+          "n": 25624,
+          "rmse": 7.592441313429558,
+          "mae": 6.8053021533690945,
+          "nrmse": 1.8636665070681202,
+          "reference_std": 4.073927006057442,
+          "normalized_num_queries": 25624
+        },
+        "hh104:LS027": {
+          "n": 8373,
+          "rmse": 47.63985806200495,
+          "mae": 41.71408755403685,
+          "nrmse": 1.2887981900260084,
+          "reference_std": 36.96456003018096,
+          "normalized_num_queries": 8373
+        },
+        "hh105:LS001": {
+          "n": 16479,
+          "rmse": 6.614285782591993,
+          "mae": 4.6830217046163005,
+          "nrmse": 0.6409845630940755,
+          "reference_std": 10.31894707520629,
+          "normalized_num_queries": 16479
+        },
+        "hh105:LS002": {
+          "n": 9743,
+          "rmse": 7.865693546812624,
+          "mae": 7.191755248990549,
+          "nrmse": 2.176504093979592,
+          "reference_std": 3.6139116708164463,
+          "normalized_num_queries": 9743
+        },
+        "hh105:LS003": {
+          "n": 11144,
+          "rmse": 5.551786117561597,
+          "mae": 4.773338743875288,
+          "nrmse": 0.8999423235826373,
+          "reference_std": 6.169046584519039,
+          "normalized_num_queries": 11144
+        },
+        "hh105:LS004": {
+          "n": 23447,
+          "rmse": 7.832829760842229,
+          "mae": 5.848870376363697,
+          "nrmse": 0.5583255869540357,
+          "reference_std": 14.02914346729925,
+          "normalized_num_queries": 23447
+        },
+        "hh105:LS005": {
+          "n": 15232,
+          "rmse": 7.706057720459933,
+          "mae": 6.493210139144368,
+          "nrmse": 0.8835005945180558,
+          "reference_std": 8.722187362718799,
+          "normalized_num_queries": 15232
+        },
+        "hh105:LS006": {
+          "n": 19187,
+          "rmse": 7.783857387072898,
+          "mae": 6.6607637565940045,
+          "nrmse": 0.7733877258313016,
+          "reference_std": 10.064624931441937,
+          "normalized_num_queries": 19187
+        },
+        "hh105:LS007": {
+          "n": 25053,
+          "rmse": 6.391444076547702,
+          "mae": 5.406602401483684,
+          "nrmse": 0.5407380401162978,
+          "reference_std": 11.819852872146889,
+          "normalized_num_queries": 25053
+        },
+        "hh105:LS008": {
+          "n": 6748,
+          "rmse": 7.087583025952248,
+          "mae": 6.400477125154279,
+          "nrmse": 2.257013363625124,
+          "reference_std": 3.1402485869948316,
+          "normalized_num_queries": 6748
+        },
+        "hh105:LS010": {
+          "n": 8311,
+          "rmse": 7.9230431334855895,
+          "mae": 7.043415627487012,
+          "nrmse": 1.2879245657605198,
+          "reference_std": 6.1517912959498755,
+          "normalized_num_queries": 8311
+        },
+        "hh105:LS011": {
+          "n": 8682,
+          "rmse": 37.717419306276845,
+          "mae": 35.58253293179114,
+          "nrmse": 1.7952382089403875,
+          "reference_std": 21.009701731191978,
+          "normalized_num_queries": 8682
+        },
+        "hh105:LS012": {
+          "n": 15652,
+          "rmse": 8.605995019485555,
+          "mae": 6.756377980193,
+          "nrmse": 0.6581073392673162,
+          "reference_std": 13.076886559367013,
+          "normalized_num_queries": 15652
+        },
+        "hh105:LS014": {
+          "n": 20205,
+          "rmse": 12.848408509926953,
+          "mae": 9.393587044034078,
+          "nrmse": 0.8584718335595335,
+          "reference_std": 14.966604619574792,
+          "normalized_num_queries": 20205
+        },
+        "hh105:LS015": {
+          "n": 22305,
+          "rmse": 12.485987105506444,
+          "mae": 9.173508019437707,
+          "nrmse": 0.7943538153691209,
+          "reference_std": 15.71842026050375,
+          "normalized_num_queries": 22305
+        },
+        "hh105:LS016": {
+          "n": 21973,
+          "rmse": 8.693492656949694,
+          "mae": 6.946100567402026,
+          "nrmse": 0.6595083459998666,
+          "reference_std": 13.181778077075997,
+          "normalized_num_queries": 21973
+        },
+        "hh105:LS017": {
+          "n": 15531,
+          "rmse": 6.923775658950937,
+          "mae": 5.634517395997583,
+          "nrmse": 0.652279529928977,
+          "reference_std": 10.61473699734963,
+          "normalized_num_queries": 15531
+        },
+        "hh105:LS018": {
+          "n": 20755,
+          "rmse": 7.809940775248179,
+          "mae": 6.03726557927142,
+          "nrmse": 0.5598494002392423,
+          "reference_std": 13.950074380557933,
+          "normalized_num_queries": 20755
+        },
+        "hh105:LS019": {
+          "n": 45506,
+          "rmse": 5.401760295409367,
+          "mae": 4.032550846682126,
+          "nrmse": 0.42069232004149926,
+          "reference_std": 12.840168546163403,
+          "normalized_num_queries": 45506
+        },
+        "hh106:LS001": {
+          "n": 11250,
+          "rmse": 11.525123011956675,
+          "mae": 10.801342889828152,
+          "nrmse": 0.9960029678015883,
+          "reference_std": 11.571374167082372,
+          "normalized_num_queries": 11250
+        },
+        "hh106:LS002": {
+          "n": 20830,
+          "rmse": 15.942637129991303,
+          "mae": 13.248572592659748,
+          "nrmse": 0.9215664710030183,
+          "reference_std": 17.299497791667257,
+          "normalized_num_queries": 20830
+        },
+        "hh106:LS003": {
+          "n": 19021,
+          "rmse": 4.623776929518808,
+          "mae": 3.751497230973005,
+          "nrmse": 1.1197890488053832,
+          "reference_std": 4.129149980928604,
+          "normalized_num_queries": 19021
+        },
+        "hh106:LS004": {
+          "n": 9642,
+          "rmse": 8.423021393964266,
+          "mae": 7.736621964301738,
+          "nrmse": 1.084934384296597,
+          "reference_std": 7.763622865935087,
+          "normalized_num_queries": 9642
+        },
+        "hh106:LS006": {
+          "n": 12659,
+          "rmse": 5.440149485701518,
+          "mae": 4.735130778721831,
+          "nrmse": 0.9400027411667595,
+          "reference_std": 5.787376193125823,
+          "normalized_num_queries": 12659
+        },
+        "hh106:LS007": {
+          "n": 15402,
+          "rmse": 7.240998511528244,
+          "mae": 6.152547702868563,
+          "nrmse": 0.8100906616765597,
+          "reference_std": 8.93850386639726,
+          "normalized_num_queries": 15402
+        },
+        "hh106:LS008": {
+          "n": 14941,
+          "rmse": 5.337482075694494,
+          "mae": 4.525906057468213,
+          "nrmse": 1.057719415842308,
+          "reference_std": 5.046217357600479,
+          "normalized_num_queries": 14941
+        },
+        "hh106:LS009": {
+          "n": 15716,
+          "rmse": 10.381393975086073,
+          "mae": 9.372290926569441,
+          "nrmse": 1.3163086153931212,
+          "reference_std": 7.886747722900549,
+          "normalized_num_queries": 15716
+        },
+        "hh106:LS010": {
+          "n": 10017,
+          "rmse": 4.253465454617952,
+          "mae": 3.414973979392808,
+          "nrmse": 2.2038234363182627,
+          "reference_std": 1.9300391240615211,
+          "normalized_num_queries": 10017
+        },
+        "hh106:LS011": {
+          "n": 9795,
+          "rmse": 6.908100521961053,
+          "mae": 5.468565679436256,
+          "nrmse": 1.7172334632165944,
+          "reference_std": 4.022808004813342,
+          "normalized_num_queries": 9795
+        },
+        "hh106:LS012": {
+          "n": 21982,
+          "rmse": 10.225254160068628,
+          "mae": 8.07740555333653,
+          "nrmse": 0.7340200332297228,
+          "reference_std": 13.9304837704184,
+          "normalized_num_queries": 21982
+        },
+        "hh106:LS013": {
+          "n": 15905,
+          "rmse": 7.9520399416003675,
+          "mae": 6.471298901145094,
+          "nrmse": 0.7927080140381308,
+          "reference_std": 10.031486752722369,
+          "normalized_num_queries": 15905
+        },
+        "hh106:LS014": {
+          "n": 19836,
+          "rmse": 4.961339454985728,
+          "mae": 4.078236931056403,
+          "nrmse": 1.4144905374646306,
+          "reference_std": 3.5075098232035975,
+          "normalized_num_queries": 19836
+        },
+        "hh106:LS015": {
+          "n": 16291,
+          "rmse": 7.879171783590097,
+          "mae": 6.2733476312258105,
+          "nrmse": 1.083690560468542,
+          "reference_std": 7.27068415192569,
+          "normalized_num_queries": 16291
+        },
+        "hh106:LS016": {
+          "n": 29021,
+          "rmse": 14.132832347828142,
+          "mae": 12.342353167217912,
+          "nrmse": 0.7660467035269254,
+          "reference_std": 18.44904792718215,
+          "normalized_num_queries": 29021
+        },
+        "hh106:LS017": {
+          "n": 15686,
+          "rmse": 5.225667305497402,
+          "mae": 4.4047415123049065,
+          "nrmse": 1.0694766883755302,
+          "reference_std": 4.886190940201672,
+          "normalized_num_queries": 15686
+        },
+        "hh106:LS018": {
+          "n": 13257,
+          "rmse": 5.718480947763017,
+          "mae": 4.900187702643671,
+          "nrmse": 2.8535212940970545,
+          "reference_std": 2.004008506820177,
+          "normalized_num_queries": 13257
+        },
+        "hh106:LS020": {
+          "n": 13951,
+          "rmse": 6.426175319475381,
+          "mae": 5.155311246916655,
+          "nrmse": 1.249019929596798,
+          "reference_std": 5.144974205135257,
+          "normalized_num_queries": 13951
+        },
+        "hh106:LS021": {
+          "n": 12065,
+          "rmse": 4.650283304691671,
+          "mae": 3.8633407625181766,
+          "nrmse": 1.4868757001334112,
+          "reference_std": 3.1275535031438197,
+          "normalized_num_queries": 12065
+        },
+        "hh106:LS022": {
+          "n": 27952,
+          "rmse": 15.544668035917535,
+          "mae": 13.33296043325576,
+          "nrmse": 1.241537957921984,
+          "reference_std": 12.520493583567369,
+          "normalized_num_queries": 27952
+        },
+        "hh106:LS023": {
+          "n": 36775,
+          "rmse": 6.917340681270244,
+          "mae": 5.490062431968207,
+          "nrmse": 0.8453928698856307,
+          "reference_std": 8.182397708424084,
+          "normalized_num_queries": 36775
+        },
+        "hh106:LS024": {
+          "n": 22881,
+          "rmse": 10.432603560329774,
+          "mae": 9.14168664303637,
+          "nrmse": 0.947455867546923,
+          "reference_std": 11.01117626443228,
+          "normalized_num_queries": 22881
+        },
+        "hh106:LS025": {
+          "n": 6887,
+          "rmse": 34.43467670791871,
+          "mae": 32.9064445639619,
+          "nrmse": 1.079019484497911,
+          "reference_std": 31.91293317927604,
+          "normalized_num_queries": 6887
+        }
+      },
+      "change_diagnostics": {
+        "n_with_last": 2717714,
+        "n_eligible_reference_rows": 2766587,
+        "pred_abs_delta_mean_sigma": 1.027533791042171,
+        "true_abs_delta_mean_sigma": 0.6741252767637396,
+        "pred_abs_delta_rms_sigma": 1.4794527706423377,
+        "true_abs_delta_rms_sigma": 1.2170925544809361,
+        "thresholds_sigma": {
+          "0.5": {
+            "pred_jump_rate": 0.6322059642773301,
+            "true_jump_rate": 0.3359006871216029,
+            "false_jump_rate": 0.3862636024246849,
+            "missed_jump_rate": 0.08995832526895767,
+            "false_jump_count": 1049754,
+            "missed_jump_count": 244481
+          },
+          "1.0": {
+            "pred_jump_rate": 0.35761452455997944,
+            "true_jump_rate": 0.20320902052239492,
+            "false_jump_rate": 0.23290787772370455,
+            "missed_jump_rate": 0.07850237368612002,
+            "false_jump_count": 632977,
+            "missed_jump_count": 213347
+          },
+          "2.0": {
+            "pred_jump_rate": 0.12660493341094758,
+            "true_jump_rate": 0.10543088787120351,
+            "false_jump_rate": 0.07151745915868998,
+            "missed_jump_rate": 0.050343413618945926,
+            "false_jump_count": 194364,
+            "missed_jump_count": 136819
+          },
+          "3.0": {
+            "pred_jump_rate": 0.05645038440395126,
+            "true_jump_rate": 0.049107080435984066,
+            "false_jump_rate": 0.028776022789741673,
+            "missed_jump_rate": 0.021432718821774478,
+            "false_jump_count": 78205,
+            "missed_jump_count": 58248
+          }
+        }
+      },
+      "prediction_csv": "/root/autodl-tmp/smart_home_nightly_20260923/g3/smoke_hh103_seed2_r2/original_mse_val_predictions.csv"
+    },
+    "test": {
+      "n": 62583,
+      "raw_n": 62583,
+      "raw_num_points": 62583,
+      "pooled_nrmse": 2.123538508973857,
+      "macro_nrmse": 1.923441523868313,
+      "pooled_num_points": 62583,
+      "macro_num_devices": 8,
+      "rmse": 15.045937950345225,
+      "mae": 11.068059399938537,
+      "reference_devices": 9,
+      "evaluated_devices": 8,
+      "excluded_devices": [],
+      "per_device": {
+        "hh103:LS001": {
+          "n": 5034,
+          "rmse": 14.755065109101313,
+          "mae": 14.269996694216996,
+          "nrmse": 5.878802657681325,
+          "reference_std": 2.509875899614038,
+          "normalized_num_queries": 5034
+        },
+        "hh103:LS002": {
+          "n": 5633,
+          "rmse": 9.948656605729267,
+          "mae": 9.38168037227642,
+          "nrmse": 2.477832289799925,
+          "reference_std": 4.015064557308106,
+          "normalized_num_queries": 5633
+        },
+        "hh103:LS003": {
+          "n": 7989,
+          "rmse": 10.39015072692987,
+          "mae": 8.720011608936952,
+          "nrmse": 0.7921035919563439,
+          "reference_std": 13.117161482967386,
+          "normalized_num_queries": 7989
+        },
+        "hh103:LS004": {
+          "n": 7721,
+          "rmse": 9.576737885079913,
+          "mae": 7.801571043765756,
+          "nrmse": 0.7604726372728889,
+          "reference_std": 12.593139339533375,
+          "normalized_num_queries": 7721
+        },
+        "hh103:LS005": {
+          "n": 15162,
+          "rmse": 9.651540126862681,
+          "mae": 8.062037045338304,
+          "nrmse": 1.3017014944215186,
+          "reference_std": 7.414557153252608,
+          "normalized_num_queries": 15162
+        },
+        "hh103:LS007": {
+          "n": 10630,
+          "rmse": 8.067306915321211,
+          "mae": 6.455967421096558,
+          "nrmse": 0.9233880057016091,
+          "reference_std": 8.73663819056379,
+          "normalized_num_queries": 10630
+        },
+        "hh103:LS008": {
+          "n": 4626,
+          "rmse": 40.74566548092898,
+          "mae": 39.63550605662602,
+          "nrmse": 2.268581877001915,
+          "reference_std": 17.960852942533926,
+          "normalized_num_queries": 4626
+        },
+        "hh103:LS009": {
+          "n": 5788,
+          "rmse": 14.151706900687717,
+          "mae": 11.03536616660186,
+          "nrmse": 0.9846496371109769,
+          "reference_std": 14.372327340930836,
+          "normalized_num_queries": 5788
+        }
+      },
+      "change_diagnostics": {
+        "n_with_last": 60035,
+        "n_eligible_reference_rows": 62583,
+        "pred_abs_delta_mean_sigma": 1.4022270770878402,
+        "true_abs_delta_mean_sigma": 0.42133483350876294,
+        "pred_abs_delta_rms_sigma": 2.131466101376842,
+        "true_abs_delta_rms_sigma": 0.6345762118830404,
+        "thresholds_sigma": {
+          "0.5": {
+            "pred_jump_rate": 0.6927292412759224,
+            "true_jump_rate": 0.26551178479220455,
+            "false_jump_rate": 0.49591071874739734,
+            "missed_jump_rate": 0.06869326226367951,
+            "false_jump_count": 29772,
+            "missed_jump_count": 4124
+          },
+          "1.0": {
+            "pred_jump_rate": 0.4365120346464562,
+            "true_jump_rate": 0.10403931040226534,
+            "false_jump_rate": 0.37558091113517117,
+            "missed_jump_rate": 0.04310818689098026,
+            "false_jump_count": 22548,
+            "missed_jump_count": 2588
+          },
+          "2.0": {
+            "pred_jump_rate": 0.2133588739901724,
+            "true_jump_rate": 0.015357708003664528,
+            "false_jump_rate": 0.2098775714166736,
+            "missed_jump_rate": 0.011876405430165736,
+            "false_jump_count": 12600,
+            "missed_jump_count": 713
+          },
+          "3.0": {
+            "pred_jump_rate": 0.10317314899641876,
+            "true_jump_rate": 0.0029649371200133256,
+            "false_jump_rate": 0.10265678354293328,
+            "missed_jump_rate": 0.0024485716665278586,
+            "false_jump_count": 6163,
+            "missed_jump_count": 147
+          }
+        }
+      },
+      "prediction_csv": "/root/autodl-tmp/smart_home_nightly_20260923/g3/smoke_hh103_seed2_r2/original_mse_test_predictions.csv",
+      "test_row_order_hash": {
+        "sha256": "c520bf615b3104432bac857d8f3fe25e899dc1f95b7b8b0b526389b99ddf5c36",
+        "rows": 62583,
+        "columns": [
+          "anchor_time",
+          "query_time",
+          "device_name",
+          "label"
+        ]
+      }
+    }
+  },
+  "mse_continuation": {
+    "val": {
+      "n": 2784118,
+      "raw_n": 2784118,
+      "raw_num_points": 2784118,
+      "pooled_nrmse": 1.2599891544717146,
+      "macro_nrmse": 1.209368575320061,
+      "pooled_num_points": 2766587,
+      "macro_num_devices": 101,
+      "rmse": 11.552475763957903,
+      "mae": 8.08966634741815,
+      "reference_devices": 106,
+      "evaluated_devices": 102,
+      "excluded_devices": [
+        {
+          "device_name": "hh102:LS024",
+          "reason": "missing_reference",
+          "reference_std": null,
+          "num_queries": 17531
+        }
+      ],
+      "per_device": {
+        "hh101:LS001": {
+          "n": 14253,
+          "rmse": 5.676867590299995,
+          "mae": 4.622338755928842,
+          "nrmse": 0.7728611747498142,
+          "reference_std": 7.345261705166746,
+          "normalized_num_queries": 14253
+        },
+        "hh101:LS002": {
+          "n": 18031,
+          "rmse": 7.799479204819637,
+          "mae": 6.715186820729165,
+          "nrmse": 1.2885552054500367,
+          "reference_std": 6.052887118713408,
+          "normalized_num_queries": 18031
+        },
+        "hh101:LS003": {
+          "n": 47874,
+          "rmse": 7.44072291892537,
+          "mae": 6.4609389303321905,
+          "nrmse": 1.208112906349134,
+          "reference_std": 6.158963189467878,
+          "normalized_num_queries": 47874
+        },
+        "hh101:LS004": {
+          "n": 15796,
+          "rmse": 6.943419124686242,
+          "mae": 5.673948680578712,
+          "nrmse": 0.8111420371795621,
+          "reference_std": 8.560053364795815,
+          "normalized_num_queries": 15796
+        },
+        "hh101:LS005": {
+          "n": 17245,
+          "rmse": 7.352857483234088,
+          "mae": 5.8115416049266,
+          "nrmse": 0.649357949545836,
+          "reference_std": 11.32327322453927,
+          "normalized_num_queries": 17245
+        },
+        "hh101:LS006": {
+          "n": 14755,
+          "rmse": 32.160396074020305,
+          "mae": 28.773785799311526,
+          "nrmse": 1.1188707519004146,
+          "reference_std": 28.74362031485363,
+          "normalized_num_queries": 14755
+        },
+        "hh101:LS008": {
+          "n": 42850,
+          "rmse": 10.38664440530188,
+          "mae": 8.640156980311996,
+          "nrmse": 0.7014006454040518,
+          "reference_std": 14.808432916850977,
+          "normalized_num_queries": 42850
+        },
+        "hh101:LS009": {
+          "n": 19543,
+          "rmse": 7.633858848115001,
+          "mae": 5.673298141250333,
+          "nrmse": 0.6047550185715296,
+          "reference_std": 12.6230599394556,
+          "normalized_num_queries": 19543
+        },
+        "hh101:LS010": {
+          "n": 14500,
+          "rmse": 5.465295112121339,
+          "mae": 4.505740782310223,
+          "nrmse": 0.7078530638109038,
+          "reference_std": 7.720945760547474,
+          "normalized_num_queries": 14500
+        },
+        "hh101:LS011": {
+          "n": 15356,
+          "rmse": 7.500364335292711,
+          "mae": 6.079308445238142,
+          "nrmse": 0.7733635861820294,
+          "reference_std": 9.698367584541694,
+          "normalized_num_queries": 15356
+        },
+        "hh101:LS012": {
+          "n": 20559,
+          "rmse": 8.517387938069295,
+          "mae": 6.918592182611977,
+          "nrmse": 0.5718623744166257,
+          "reference_std": 14.894121941066926,
+          "normalized_num_queries": 20559
+        },
+        "hh101:LS013": {
+          "n": 21709,
+          "rmse": 7.812669372670623,
+          "mae": 6.33331124672408,
+          "nrmse": 0.5751831623966612,
+          "reference_std": 13.582924333384438,
+          "normalized_num_queries": 21709
+        },
+        "hh101:LS014": {
+          "n": 31215,
+          "rmse": 8.705776240162491,
+          "mae": 6.568906343317406,
+          "nrmse": 0.6125785287626241,
+          "reference_std": 14.21169014484999,
+          "normalized_num_queries": 31215
+        },
+        "hh101:LS015": {
+          "n": 74577,
+          "rmse": 16.790405389844235,
+          "mae": 13.729400339764313,
+          "nrmse": 0.6743149275551433,
+          "reference_std": 24.899946158275085,
+          "normalized_num_queries": 74577
+        },
+        "hh101:LS016": {
+          "n": 43508,
+          "rmse": 8.866137325476018,
+          "mae": 7.040578437660332,
+          "nrmse": 0.9603931451076845,
+          "reference_std": 9.231779059066376,
+          "normalized_num_queries": 43508
+        },
+        "hh102:LS001": {
+          "n": 33017,
+          "rmse": 7.95128088661499,
+          "mae": 6.470155400496485,
+          "nrmse": 1.9448365586380154,
+          "reference_std": 4.088405707564102,
+          "normalized_num_queries": 33017
+        },
+        "hh102:LS002": {
+          "n": 29241,
+          "rmse": 5.9439343550282135,
+          "mae": 4.550325735735382,
+          "nrmse": 1.1917624503250037,
+          "reference_std": 4.9875160552400795,
+          "normalized_num_queries": 29241
+        },
+        "hh102:LS003": {
+          "n": 79121,
+          "rmse": 7.007791620394077,
+          "mae": 5.542442013319672,
+          "nrmse": 0.8835763878094771,
+          "reference_std": 7.9311666960312035,
+          "normalized_num_queries": 79121
+        },
+        "hh102:LS004": {
+          "n": 28022,
+          "rmse": 6.745030736798181,
+          "mae": 5.452669612482115,
+          "nrmse": 0.9178166928719875,
+          "reference_std": 7.348995490256294,
+          "normalized_num_queries": 28022
+        },
+        "hh102:LS006": {
+          "n": 33178,
+          "rmse": 7.810262161111433,
+          "mae": 6.265897607219838,
+          "nrmse": 0.8674607960096975,
+          "reference_std": 9.003590936948948,
+          "normalized_num_queries": 33178
+        },
+        "hh102:LS008": {
+          "n": 85652,
+          "rmse": 8.712013946741209,
+          "mae": 6.704986821027961,
+          "nrmse": 0.8023041962950377,
+          "reference_std": 10.858741593241612,
+          "normalized_num_queries": 85652
+        },
+        "hh102:LS009": {
+          "n": 111352,
+          "rmse": 19.18667722048918,
+          "mae": 13.648410050834217,
+          "nrmse": 1.1342084773631982,
+          "reference_std": 16.916358503239426,
+          "normalized_num_queries": 111352
+        },
+        "hh102:LS010": {
+          "n": 36487,
+          "rmse": 7.366887527012197,
+          "mae": 6.130247704467263,
+          "nrmse": 1.0116584921994145,
+          "reference_std": 7.281990497599719,
+          "normalized_num_queries": 36487
+        },
+        "hh102:LS011": {
+          "n": 22567,
+          "rmse": 6.164300813628835,
+          "mae": 4.813416971483973,
+          "nrmse": 1.6544059715720518,
+          "reference_std": 3.7259904277130875,
+          "normalized_num_queries": 22567
+        },
+        "hh102:LS012": {
+          "n": 22559,
+          "rmse": 8.903487613793496,
+          "mae": 7.149522906505098,
+          "nrmse": 2.6317601533793185,
+          "reference_std": 3.3830923393079533,
+          "normalized_num_queries": 22559
+        },
+        "hh102:LS013": {
+          "n": 235409,
+          "rmse": 10.119562784976152,
+          "mae": 6.450191953766405,
+          "nrmse": 0.9967463649982228,
+          "reference_std": 10.152595625462048,
+          "normalized_num_queries": 235409
+        },
+        "hh102:LS014": {
+          "n": 41751,
+          "rmse": 8.738611321096842,
+          "mae": 7.238411791204524,
+          "nrmse": 1.3283682567977,
+          "reference_std": 6.57845539170217,
+          "normalized_num_queries": 41751
+        },
+        "hh102:LS015": {
+          "n": 16343,
+          "rmse": 6.414503850643527,
+          "mae": 5.195594771958868,
+          "nrmse": 1.349494738071603,
+          "reference_std": 4.753263328621574,
+          "normalized_num_queries": 16343
+        },
+        "hh102:LS016": {
+          "n": 21796,
+          "rmse": 6.264736556344271,
+          "mae": 5.14845189695556,
+          "nrmse": 1.4627317849770052,
+          "reference_std": 4.282901773712913,
+          "normalized_num_queries": 21796
+        },
+        "hh102:LS017": {
+          "n": 23640,
+          "rmse": 8.295079838663236,
+          "mae": 6.806073964509464,
+          "nrmse": 2.247463249690484,
+          "reference_std": 3.690863394454,
+          "normalized_num_queries": 23640
+        },
+        "hh102:LS018": {
+          "n": 19661,
+          "rmse": 8.248346568102289,
+          "mae": 6.615969441658689,
+          "nrmse": 3.8121451827715584,
+          "reference_std": 2.1637021080360483,
+          "normalized_num_queries": 19661
+        },
+        "hh102:LS019": {
+          "n": 19538,
+          "rmse": 8.11230565817171,
+          "mae": 6.759575767519042,
+          "nrmse": 2.190067520514749,
+          "reference_std": 3.7041349557410044,
+          "normalized_num_queries": 19538
+        },
+        "hh102:LS020": {
+          "n": 64119,
+          "rmse": 8.720325732104289,
+          "mae": 7.344697580209761,
+          "nrmse": 1.7659273144092749,
+          "reference_std": 4.938100034440743,
+          "normalized_num_queries": 64119
+        },
+        "hh102:LS021": {
+          "n": 17910,
+          "rmse": 8.76554747426503,
+          "mae": 7.614526138912693,
+          "nrmse": 2.452387598025542,
+          "reference_std": 3.574291225955603,
+          "normalized_num_queries": 17910
+        },
+        "hh102:LS022": {
+          "n": 22881,
+          "rmse": 9.47781511211805,
+          "mae": 8.076893181594736,
+          "nrmse": 3.5524329309900295,
+          "reference_std": 2.6679786209156306,
+          "normalized_num_queries": 22881
+        },
+        "hh102:LS023": {
+          "n": 3330,
+          "rmse": 10.464998229892927,
+          "mae": 6.959028752358468,
+          "nrmse": 1.2669639242162114,
+          "reference_std": 8.25990229861276,
+          "normalized_num_queries": 3330
+        },
+        "hh102:LS024": {
+          "n": 17531,
+          "rmse": 30.20591053079524,
+          "mae": 27.83248748461605,
+          "nrmse": null,
+          "reference_std": null,
+          "normalized_num_queries": 0
+        },
+        "hh104:LS001": {
+          "n": 28397,
+          "rmse": 7.642767572920086,
+          "mae": 5.972563475593948,
+          "nrmse": 1.2222508795430016,
+          "reference_std": 6.253026854664821,
+          "normalized_num_queries": 28397
+        },
+        "hh104:LS002": {
+          "n": 24125,
+          "rmse": 6.302656473974063,
+          "mae": 5.31796335483215,
+          "nrmse": 1.4824981523514877,
+          "reference_std": 4.251375601363823,
+          "normalized_num_queries": 24125
+        },
+        "hh104:LS003": {
+          "n": 30387,
+          "rmse": 5.647422825802394,
+          "mae": 4.75300030600508,
+          "nrmse": 1.100156851403566,
+          "reference_std": 5.133288783865214,
+          "normalized_num_queries": 30387
+        },
+        "hh104:LS004": {
+          "n": 21353,
+          "rmse": 6.849829679544836,
+          "mae": 5.807668439511119,
+          "nrmse": 1.7115853723195904,
+          "reference_std": 4.002037987892913,
+          "normalized_num_queries": 21353
+        },
+        "hh104:LS005": {
+          "n": 30149,
+          "rmse": 6.515103499637197,
+          "mae": 5.21456604196229,
+          "nrmse": 0.8872724389322447,
+          "reference_std": 7.342844445250162,
+          "normalized_num_queries": 30149
+        },
+        "hh104:LS006": {
+          "n": 22289,
+          "rmse": 7.871397041851763,
+          "mae": 6.336431741404273,
+          "nrmse": 0.8031932536726094,
+          "reference_std": 9.800128432179577,
+          "normalized_num_queries": 22289
+        },
+        "hh104:LS007": {
+          "n": 36018,
+          "rmse": 5.691356813433471,
+          "mae": 4.710330312339024,
+          "nrmse": 0.8522357888678013,
+          "reference_std": 6.678148099124611,
+          "normalized_num_queries": 36018
+        },
+        "hh104:LS009": {
+          "n": 4770,
+          "rmse": 17.45071411144111,
+          "mae": 16.365803180150767,
+          "nrmse": 1.7346676606311147,
+          "reference_std": 10.059975468207039,
+          "normalized_num_queries": 4770
+        },
+        "hh104:LS010": {
+          "n": 12027,
+          "rmse": 22.217393898452322,
+          "mae": 20.92611543557546,
+          "nrmse": 1.5481940314554483,
+          "reference_std": 14.350522897679614,
+          "normalized_num_queries": 12027
+        },
+        "hh104:LS011": {
+          "n": 10086,
+          "rmse": 8.796270197860457,
+          "mae": 7.5702880802264225,
+          "nrmse": 1.359083376675479,
+          "reference_std": 6.472207922502478,
+          "normalized_num_queries": 10086
+        },
+        "hh104:LS012": {
+          "n": 38163,
+          "rmse": 7.916030223640883,
+          "mae": 6.477952308800724,
+          "nrmse": 1.0010947690416667,
+          "reference_std": 7.907373475958506,
+          "normalized_num_queries": 38163
+        },
+        "hh104:LS013": {
+          "n": 23786,
+          "rmse": 5.24153549863908,
+          "mae": 4.285413500178725,
+          "nrmse": 1.032949524030532,
+          "reference_std": 5.07433846156083,
+          "normalized_num_queries": 23786
+        },
+        "hh104:LS015": {
+          "n": 53607,
+          "rmse": 11.074651515214068,
+          "mae": 9.10155874715894,
+          "nrmse": 0.8480351010449017,
+          "reference_std": 13.059190004716196,
+          "normalized_num_queries": 53607
+        },
+        "hh104:LS016": {
+          "n": 25918,
+          "rmse": 7.769302318432587,
+          "mae": 6.75090940683581,
+          "nrmse": 1.141496722866826,
+          "reference_std": 6.806241457198647,
+          "normalized_num_queries": 25918
+        },
+        "hh104:LS017": {
+          "n": 53585,
+          "rmse": 11.620213599593766,
+          "mae": 9.118071200303248,
+          "nrmse": 0.9251976000640894,
+          "reference_std": 12.559710054142837,
+          "normalized_num_queries": 53585
+        },
+        "hh104:LS018": {
+          "n": 27242,
+          "rmse": 10.180737869556731,
+          "mae": 8.903112229775092,
+          "nrmse": 1.284842660466083,
+          "reference_std": 7.923723412066361,
+          "normalized_num_queries": 27242
+        },
+        "hh104:LS019": {
+          "n": 25635,
+          "rmse": 33.64589572442055,
+          "mae": 32.129987276463055,
+          "nrmse": 1.242444189560382,
+          "reference_std": 27.080408123865574,
+          "normalized_num_queries": 25635
+        },
+        "hh104:LS020": {
+          "n": 16535,
+          "rmse": 7.891107538056118,
+          "mae": 6.677581996531295,
+          "nrmse": 0.8509841166646236,
+          "reference_std": 9.272919885960734,
+          "normalized_num_queries": 16535
+        },
+        "hh104:LS021": {
+          "n": 33107,
+          "rmse": 6.353815942306118,
+          "mae": 5.441898976881164,
+          "nrmse": 0.8977479558733304,
+          "reference_std": 7.077505329572281,
+          "normalized_num_queries": 33107
+        },
+        "hh104:LS022": {
+          "n": 52987,
+          "rmse": 15.023711594388695,
+          "mae": 12.77893838667007,
+          "nrmse": 1.6399173967346712,
+          "reference_std": 9.161261185656805,
+          "normalized_num_queries": 52987
+        },
+        "hh104:LS023": {
+          "n": 10194,
+          "rmse": 10.370124668766614,
+          "mae": 9.350628199005726,
+          "nrmse": 0.858700411034835,
+          "reference_std": 12.07653395235877,
+          "normalized_num_queries": 10194
+        },
+        "hh104:LS024": {
+          "n": 36624,
+          "rmse": 19.17045845782558,
+          "mae": 11.749846610766719,
+          "nrmse": 2.125328967496358,
+          "reference_std": 9.019995845823539,
+          "normalized_num_queries": 36624
+        },
+        "hh104:LS025": {
+          "n": 38546,
+          "rmse": 6.577278231519908,
+          "mae": 5.452882581412041,
+          "nrmse": 0.8016762943734042,
+          "reference_std": 8.204406538752346,
+          "normalized_num_queries": 38546
+        },
+        "hh104:LS026": {
+          "n": 25624,
+          "rmse": 7.592175227434525,
+          "mae": 6.8049987094163376,
+          "nrmse": 1.8636011926934057,
+          "reference_std": 4.073927006057442,
+          "normalized_num_queries": 25624
+        },
+        "hh104:LS027": {
+          "n": 8373,
+          "rmse": 47.64001955361217,
+          "mae": 41.71416854607821,
+          "nrmse": 1.2888025588486614,
+          "reference_std": 36.96456003018096,
+          "normalized_num_queries": 8373
+        },
+        "hh105:LS001": {
+          "n": 16479,
+          "rmse": 6.614466287774922,
+          "mae": 4.683061674907302,
+          "nrmse": 0.6410020556911026,
+          "reference_std": 10.31894707520629,
+          "normalized_num_queries": 16479
+        },
+        "hh105:LS002": {
+          "n": 9743,
+          "rmse": 7.865386054448547,
+          "mae": 7.191353840100182,
+          "nrmse": 2.1764190082353667,
+          "reference_std": 3.6139116708164463,
+          "normalized_num_queries": 9743
+        },
+        "hh105:LS003": {
+          "n": 11144,
+          "rmse": 5.551741805877728,
+          "mae": 4.773256513598319,
+          "nrmse": 0.89993514067629,
+          "reference_std": 6.169046584519039,
+          "normalized_num_queries": 11144
+        },
+        "hh105:LS004": {
+          "n": 23447,
+          "rmse": 7.8326401035685835,
+          "mae": 5.8487531960775705,
+          "nrmse": 0.5583120681476961,
+          "reference_std": 14.02914346729925,
+          "normalized_num_queries": 23447
+        },
+        "hh105:LS005": {
+          "n": 15232,
+          "rmse": 7.706197377813448,
+          "mae": 6.493270216180997,
+          "nrmse": 0.8835166062531524,
+          "reference_std": 8.722187362718799,
+          "normalized_num_queries": 15232
+        },
+        "hh105:LS006": {
+          "n": 19187,
+          "rmse": 7.783935360826962,
+          "mae": 6.660801884927589,
+          "nrmse": 0.7733954731397799,
+          "reference_std": 10.064624931441937,
+          "normalized_num_queries": 19187
+        },
+        "hh105:LS007": {
+          "n": 25053,
+          "rmse": 6.391501458648042,
+          "mae": 5.406637329496234,
+          "nrmse": 0.5407428948383456,
+          "reference_std": 11.819852872146889,
+          "normalized_num_queries": 25053
+        },
+        "hh105:LS008": {
+          "n": 6748,
+          "rmse": 7.087180528682668,
+          "mae": 6.400050531991078,
+          "nrmse": 2.2568851899285423,
+          "reference_std": 3.1402485869948316,
+          "normalized_num_queries": 6748
+        },
+        "hh105:LS010": {
+          "n": 8311,
+          "rmse": 7.9227469118372,
+          "mae": 7.043066125644155,
+          "nrmse": 1.287876413663978,
+          "reference_std": 6.1517912959498755,
+          "normalized_num_queries": 8311
+        },
+        "hh105:LS011": {
+          "n": 8682,
+          "rmse": 37.71952283835997,
+          "mae": 35.58449650788412,
+          "nrmse": 1.795338330879768,
+          "reference_std": 21.009701731191978,
+          "normalized_num_queries": 8682
+        },
+        "hh105:LS012": {
+          "n": 15652,
+          "rmse": 8.605973122660584,
+          "mae": 6.756330156643129,
+          "nrmse": 0.6581056647995543,
+          "reference_std": 13.076886559367013,
+          "normalized_num_queries": 15652
+        },
+        "hh105:LS014": {
+          "n": 20205,
+          "rmse": 12.847940058696931,
+          "mae": 9.393246739195645,
+          "nrmse": 0.8584405337930245,
+          "reference_std": 14.966604619574792,
+          "normalized_num_queries": 20205
+        },
+        "hh105:LS015": {
+          "n": 22305,
+          "rmse": 12.485638423989398,
+          "mae": 9.173233893162946,
+          "nrmse": 0.7943316323818188,
+          "reference_std": 15.71842026050375,
+          "normalized_num_queries": 22305
+        },
+        "hh105:LS016": {
+          "n": 21973,
+          "rmse": 8.693859719812558,
+          "mae": 6.946384570901658,
+          "nrmse": 0.6595361922328041,
+          "reference_std": 13.181778077075997,
+          "normalized_num_queries": 21973
+        },
+        "hh105:LS017": {
+          "n": 15531,
+          "rmse": 6.9238593708158085,
+          "mae": 5.634561427615429,
+          "nrmse": 0.6522874163104194,
+          "reference_std": 10.61473699734963,
+          "normalized_num_queries": 15531
+        },
+        "hh105:LS018": {
+          "n": 20755,
+          "rmse": 7.809817549293314,
+          "mae": 6.037233192666242,
+          "nrmse": 0.5598405668845587,
+          "reference_std": 13.950074380557933,
+          "normalized_num_queries": 20755
+        },
+        "hh105:LS019": {
+          "n": 45506,
+          "rmse": 5.4018590428298845,
+          "mae": 4.032657169862951,
+          "nrmse": 0.42070001054962325,
+          "reference_std": 12.840168546163403,
+          "normalized_num_queries": 45506
+        },
+        "hh106:LS001": {
+          "n": 11250,
+          "rmse": 11.524946554613013,
+          "mae": 10.801081636386447,
+          "nrmse": 0.9959877183298218,
+          "reference_std": 11.571374167082372,
+          "normalized_num_queries": 11250
+        },
+        "hh106:LS002": {
+          "n": 20830,
+          "rmse": 15.942089114685679,
+          "mae": 13.247964090117456,
+          "nrmse": 0.9215347928981265,
+          "reference_std": 17.299497791667257,
+          "normalized_num_queries": 20830
+        },
+        "hh106:LS003": {
+          "n": 19021,
+          "rmse": 4.623719943068691,
+          "mae": 3.751470468177272,
+          "nrmse": 1.1197752477929763,
+          "reference_std": 4.129149980928604,
+          "normalized_num_queries": 19021
+        },
+        "hh106:LS004": {
+          "n": 9642,
+          "rmse": 8.422741882388651,
+          "mae": 7.7361704868489936,
+          "nrmse": 1.0848983815720388,
+          "reference_std": 7.763622865935087,
+          "normalized_num_queries": 9642
+        },
+        "hh106:LS006": {
+          "n": 12659,
+          "rmse": 5.440209869266951,
+          "mae": 4.735193300853645,
+          "nrmse": 0.9400131748353888,
+          "reference_std": 5.787376193125823,
+          "normalized_num_queries": 12659
+        },
+        "hh106:LS007": {
+          "n": 15402,
+          "rmse": 7.240998216989103,
+          "mae": 6.1525154589306394,
+          "nrmse": 0.8100906287248325,
+          "reference_std": 8.93850386639726,
+          "normalized_num_queries": 15402
+        },
+        "hh106:LS008": {
+          "n": 14941,
+          "rmse": 5.337300192614525,
+          "mae": 4.525723536229502,
+          "nrmse": 1.0576833723929122,
+          "reference_std": 5.046217357600479,
+          "normalized_num_queries": 14941
+        },
+        "hh106:LS009": {
+          "n": 15716,
+          "rmse": 10.38122295776859,
+          "mae": 9.372163808688647,
+          "nrmse": 1.3162869312562007,
+          "reference_std": 7.886747722900549,
+          "normalized_num_queries": 15716
+        },
+        "hh106:LS010": {
+          "n": 10017,
+          "rmse": 4.253424657091925,
+          "mae": 3.4149303580039727,
+          "nrmse": 2.2038022981322443,
+          "reference_std": 1.9300391240615211,
+          "normalized_num_queries": 10017
+        },
+        "hh106:LS011": {
+          "n": 9795,
+          "rmse": 6.908031798771721,
+          "mae": 5.468496376668512,
+          "nrmse": 1.7172163798287592,
+          "reference_std": 4.022808004813342,
+          "normalized_num_queries": 9795
+        },
+        "hh106:LS012": {
+          "n": 21982,
+          "rmse": 10.225298511215357,
+          "mae": 8.07744115711983,
+          "nrmse": 0.7340232169774992,
+          "reference_std": 13.9304837704184,
+          "normalized_num_queries": 21982
+        },
+        "hh106:LS013": {
+          "n": 15905,
+          "rmse": 7.952118157346611,
+          "mae": 6.47134882535098,
+          "nrmse": 0.7927158110624576,
+          "reference_std": 10.031486752722369,
+          "normalized_num_queries": 15905
+        },
+        "hh106:LS014": {
+          "n": 19836,
+          "rmse": 4.961543333367396,
+          "mae": 4.078411781251803,
+          "nrmse": 1.4145486637114393,
+          "reference_std": 3.5075098232035975,
+          "normalized_num_queries": 19836
+        },
+        "hh106:LS015": {
+          "n": 16291,
+          "rmse": 7.879202485189298,
+          "mae": 6.273374677853253,
+          "nrmse": 1.083694783124699,
+          "reference_std": 7.27068415192569,
+          "normalized_num_queries": 16291
+        },
+        "hh106:LS016": {
+          "n": 29021,
+          "rmse": 14.132803371657404,
+          "mae": 12.342153336678853,
+          "nrmse": 0.7660451329217185,
+          "reference_std": 18.44904792718215,
+          "normalized_num_queries": 29021
+        },
+        "hh106:LS017": {
+          "n": 15686,
+          "rmse": 5.225621385025934,
+          "mae": 4.404653008154699,
+          "nrmse": 1.0694672903654994,
+          "reference_std": 4.886190940201672,
+          "normalized_num_queries": 15686
+        },
+        "hh106:LS018": {
+          "n": 13257,
+          "rmse": 5.718192882457259,
+          "mae": 4.899738204796641,
+          "nrmse": 2.853377549544685,
+          "reference_std": 2.004008506820177,
+          "normalized_num_queries": 13257
+        },
+        "hh106:LS020": {
+          "n": 13951,
+          "rmse": 6.426422252323271,
+          "mae": 5.1554891102186335,
+          "nrmse": 1.2490679245600467,
+          "reference_std": 5.144974205135257,
+          "normalized_num_queries": 13951
+        },
+        "hh106:LS021": {
+          "n": 12065,
+          "rmse": 4.650311109359874,
+          "mae": 3.863365958174679,
+          "nrmse": 1.4868845903628436,
+          "reference_std": 3.1275535031438197,
+          "normalized_num_queries": 12065
+        },
+        "hh106:LS022": {
+          "n": 27952,
+          "rmse": 15.544243640156205,
+          "mae": 13.332550523277003,
+          "nrmse": 1.2415040618332636,
+          "reference_std": 12.520493583567369,
+          "normalized_num_queries": 27952
+        },
+        "hh106:LS023": {
+          "n": 36775,
+          "rmse": 6.917346161675153,
+          "mae": 5.49005875958949,
+          "nrmse": 0.8453935396654562,
+          "reference_std": 8.182397708424084,
+          "normalized_num_queries": 36775
+        },
+        "hh106:LS024": {
+          "n": 22881,
+          "rmse": 10.432727365283903,
+          "mae": 9.141760469915713,
+          "nrmse": 0.9474671111190135,
+          "reference_std": 11.01117626443228,
+          "normalized_num_queries": 22881
+        },
+        "hh106:LS025": {
+          "n": 6887,
+          "rmse": 34.434103470476245,
+          "mae": 32.90579123266449,
+          "nrmse": 1.079001521954661,
+          "reference_std": 31.91293317927604,
+          "normalized_num_queries": 6887
+        }
+      },
+      "change_diagnostics": {
+        "n_with_last": 2717714,
+        "n_eligible_reference_rows": 2766587,
+        "pred_abs_delta_mean_sigma": 1.0275750183108687,
+        "true_abs_delta_mean_sigma": 0.6741252767637396,
+        "pred_abs_delta_rms_sigma": 1.479550784704327,
+        "true_abs_delta_rms_sigma": 1.2170925544809361,
+        "thresholds_sigma": {
+          "0.5": {
+            "pred_jump_rate": 0.6321886703310209,
+            "true_jump_rate": 0.3359006871216029,
+            "false_jump_rate": 0.38625035599772456,
+            "missed_jump_rate": 0.08996237278830664,
+            "false_jump_count": 1049718,
+            "missed_jump_count": 244492
+          },
+          "1.0": {
+            "pred_jump_rate": 0.35763255441889763,
+            "true_jump_rate": 0.20320902052239492,
+            "false_jump_rate": 0.23292186006327376,
+            "missed_jump_rate": 0.07849832616677105,
+            "false_jump_count": 633015,
+            "missed_jump_count": 213336
+          },
+          "2.0": {
+            "pred_jump_rate": 0.12661155662442775,
+            "true_jump_rate": 0.10543088787120351,
+            "false_jump_rate": 0.07152408237217014,
+            "missed_jump_rate": 0.050343413618945926,
+            "false_jump_count": 194382,
+            "missed_jump_count": 136819
+          },
+          "3.0": {
+            "pred_jump_rate": 0.05647650930156742,
+            "true_jump_rate": 0.049107080435984066,
+            "false_jump_rate": 0.028783013959526278,
+            "missed_jump_rate": 0.021413585093942925,
+            "false_jump_count": 78224,
+            "missed_jump_count": 58196
+          }
+        }
+      },
+      "prediction_csv": "/root/autodl-tmp/smart_home_nightly_20260923/g3/smoke_hh103_seed2_r2/mse_continuation_val_predictions.csv"
+    },
+    "test": {
+      "n": 62583,
+      "raw_n": 62583,
+      "raw_num_points": 62583,
+      "pooled_nrmse": 2.1235317900739696,
+      "macro_nrmse": 1.9234392699910625,
+      "pooled_num_points": 62583,
+      "macro_num_devices": 8,
+      "rmse": 15.045883823553321,
+      "mae": 11.068098842005273,
+      "reference_devices": 9,
+      "evaluated_devices": 8,
+      "excluded_devices": [],
+      "per_device": {
+        "hh103:LS001": {
+          "n": 5034,
+          "rmse": 14.755071508991241,
+          "mae": 14.270019179826509,
+          "nrmse": 5.878805207564341,
+          "reference_std": 2.509875899614038,
+          "normalized_num_queries": 5034
+        },
+        "hh103:LS002": {
+          "n": 5633,
+          "rmse": 9.948319503650199,
+          "mae": 9.381348467541908,
+          "nrmse": 2.477748330482645,
+          "reference_std": 4.015064557308106,
+          "normalized_num_queries": 5633
+        },
+        "hh103:LS003": {
+          "n": 7989,
+          "rmse": 10.390421361883444,
+          "mae": 8.720239165250344,
+          "nrmse": 0.7921242240842571,
+          "reference_std": 13.117161482967386,
+          "normalized_num_queries": 7989
+        },
+        "hh103:LS004": {
+          "n": 7721,
+          "rmse": 9.576877263410452,
+          "mae": 7.801689533692632,
+          "nrmse": 0.7604837050715357,
+          "reference_std": 12.593139339533375,
+          "normalized_num_queries": 7721
+        },
+        "hh103:LS005": {
+          "n": 15162,
+          "rmse": 9.651444657175634,
+          "mae": 8.061996478327439,
+          "nrmse": 1.301688618441865,
+          "reference_std": 7.414557153252608,
+          "normalized_num_queries": 15162
+        },
+        "hh103:LS007": {
+          "n": 10630,
+          "rmse": 8.067711243289176,
+          "mae": 6.456340321301292,
+          "nrmse": 0.9234342852841149,
+          "reference_std": 8.73663819056379,
+          "normalized_num_queries": 10630
+        },
+        "hh103:LS008": {
+          "n": 4626,
+          "rmse": 40.74498227651162,
+          "mae": 39.634618764721466,
+          "nrmse": 2.2685438384733696,
+          "reference_std": 17.960852942533926,
+          "normalized_num_queries": 4626
+        },
+        "hh103:LS009": {
+          "n": 5788,
+          "rmse": 14.152228808980672,
+          "mae": 11.035754518667089,
+          "nrmse": 0.9846859505263739,
+          "reference_std": 14.372327340930836,
+          "normalized_num_queries": 5788
+        }
+      },
+      "change_diagnostics": {
+        "n_with_last": 60035,
+        "n_eligible_reference_rows": 62583,
+        "pred_abs_delta_mean_sigma": 1.4022226766712187,
+        "true_abs_delta_mean_sigma": 0.42133483350876294,
+        "pred_abs_delta_rms_sigma": 2.131457757079618,
+        "true_abs_delta_rms_sigma": 0.6345762118830404,
+        "thresholds_sigma": {
+          "0.5": {
+            "pred_jump_rate": 0.6927292412759224,
+            "true_jump_rate": 0.26551178479220455,
+            "false_jump_rate": 0.49591071874739734,
+            "missed_jump_rate": 0.06869326226367951,
+            "false_jump_count": 29772,
+            "missed_jump_count": 4124
+          },
+          "1.0": {
+            "pred_jump_rate": 0.4364953776963438,
+            "true_jump_rate": 0.10403931040226534,
+            "false_jump_rate": 0.37556425418505873,
+            "missed_jump_rate": 0.04310818689098026,
+            "false_jump_count": 22547,
+            "missed_jump_count": 2588
+          },
+          "2.0": {
+            "pred_jump_rate": 0.21334221704005996,
+            "true_jump_rate": 0.015357708003664528,
+            "false_jump_rate": 0.20986091446656116,
+            "missed_jump_rate": 0.011876405430165736,
+            "false_jump_count": 12599,
+            "missed_jump_count": 713
+          },
+          "3.0": {
+            "pred_jump_rate": 0.10317314899641876,
+            "true_jump_rate": 0.0029649371200133256,
+            "false_jump_rate": 0.10265678354293328,
+            "missed_jump_rate": 0.0024485716665278586,
+            "false_jump_count": 6163,
+            "missed_jump_count": 147
+          }
+        }
+      },
+      "prediction_csv": "/root/autodl-tmp/smart_home_nightly_20260923/g3/smoke_hh103_seed2_r2/mse_continuation_test_predictions.csv",
+      "test_row_order_hash": {
+        "sha256": "c520bf615b3104432bac857d8f3fe25e899dc1f95b7b8b0b526389b99ddf5c36",
+        "rows": 62583,
+        "columns": [
+          "anchor_time",
+          "query_time",
+          "device_name",
+          "label"
+        ]
+      }
+    }
+  },
+  "g3": {
+    "val": {
+      "n": 2784118,
+      "raw_n": 2784118,
+      "raw_num_points": 2784118,
+      "pooled_nrmse": 1.2599891544717146,
+      "macro_nrmse": 1.209368575320061,
+      "pooled_num_points": 2766587,
+      "macro_num_devices": 101,
+      "rmse": 11.552475763957903,
+      "mae": 8.08966634741815,
+      "reference_devices": 106,
+      "evaluated_devices": 102,
+      "excluded_devices": [
+        {
+          "device_name": "hh102:LS024",
+          "reason": "missing_reference",
+          "reference_std": null,
+          "num_queries": 17531
+        }
+      ],
+      "per_device": {
+        "hh101:LS001": {
+          "n": 14253,
+          "rmse": 5.676867590299995,
+          "mae": 4.622338755928842,
+          "nrmse": 0.7728611747498142,
+          "reference_std": 7.345261705166746,
+          "normalized_num_queries": 14253
+        },
+        "hh101:LS002": {
+          "n": 18031,
+          "rmse": 7.799479204819637,
+          "mae": 6.715186820729165,
+          "nrmse": 1.2885552054500367,
+          "reference_std": 6.052887118713408,
+          "normalized_num_queries": 18031
+        },
+        "hh101:LS003": {
+          "n": 47874,
+          "rmse": 7.44072291892537,
+          "mae": 6.4609389303321905,
+          "nrmse": 1.208112906349134,
+          "reference_std": 6.158963189467878,
+          "normalized_num_queries": 47874
+        },
+        "hh101:LS004": {
+          "n": 15796,
+          "rmse": 6.943419124686242,
+          "mae": 5.673948680578712,
+          "nrmse": 0.8111420371795621,
+          "reference_std": 8.560053364795815,
+          "normalized_num_queries": 15796
+        },
+        "hh101:LS005": {
+          "n": 17245,
+          "rmse": 7.352857483234088,
+          "mae": 5.8115416049266,
+          "nrmse": 0.649357949545836,
+          "reference_std": 11.32327322453927,
+          "normalized_num_queries": 17245
+        },
+        "hh101:LS006": {
+          "n": 14755,
+          "rmse": 32.160396074020305,
+          "mae": 28.773785799311526,
+          "nrmse": 1.1188707519004146,
+          "reference_std": 28.74362031485363,
+          "normalized_num_queries": 14755
+        },
+        "hh101:LS008": {
+          "n": 42850,
+          "rmse": 10.38664440530188,
+          "mae": 8.640156980311996,
+          "nrmse": 0.7014006454040518,
+          "reference_std": 14.808432916850977,
+          "normalized_num_queries": 42850
+        },
+        "hh101:LS009": {
+          "n": 19543,
+          "rmse": 7.633858848115001,
+          "mae": 5.673298141250333,
+          "nrmse": 0.6047550185715296,
+          "reference_std": 12.6230599394556,
+          "normalized_num_queries": 19543
+        },
+        "hh101:LS010": {
+          "n": 14500,
+          "rmse": 5.465295112121339,
+          "mae": 4.505740782310223,
+          "nrmse": 0.7078530638109038,
+          "reference_std": 7.720945760547474,
+          "normalized_num_queries": 14500
+        },
+        "hh101:LS011": {
+          "n": 15356,
+          "rmse": 7.500364335292711,
+          "mae": 6.079308445238142,
+          "nrmse": 0.7733635861820294,
+          "reference_std": 9.698367584541694,
+          "normalized_num_queries": 15356
+        },
+        "hh101:LS012": {
+          "n": 20559,
+          "rmse": 8.517387938069295,
+          "mae": 6.918592182611977,
+          "nrmse": 0.5718623744166257,
+          "reference_std": 14.894121941066926,
+          "normalized_num_queries": 20559
+        },
+        "hh101:LS013": {
+          "n": 21709,
+          "rmse": 7.812669372670623,
+          "mae": 6.33331124672408,
+          "nrmse": 0.5751831623966612,
+          "reference_std": 13.582924333384438,
+          "normalized_num_queries": 21709
+        },
+        "hh101:LS014": {
+          "n": 31215,
+          "rmse": 8.705776240162491,
+          "mae": 6.568906343317406,
+          "nrmse": 0.6125785287626241,
+          "reference_std": 14.21169014484999,
+          "normalized_num_queries": 31215
+        },
+        "hh101:LS015": {
+          "n": 74577,
+          "rmse": 16.790405389844235,
+          "mae": 13.729400339764313,
+          "nrmse": 0.6743149275551433,
+          "reference_std": 24.899946158275085,
+          "normalized_num_queries": 74577
+        },
+        "hh101:LS016": {
+          "n": 43508,
+          "rmse": 8.866137325476018,
+          "mae": 7.040578437660332,
+          "nrmse": 0.9603931451076845,
+          "reference_std": 9.231779059066376,
+          "normalized_num_queries": 43508
+        },
+        "hh102:LS001": {
+          "n": 33017,
+          "rmse": 7.95128088661499,
+          "mae": 6.470155400496485,
+          "nrmse": 1.9448365586380154,
+          "reference_std": 4.088405707564102,
+          "normalized_num_queries": 33017
+        },
+        "hh102:LS002": {
+          "n": 29241,
+          "rmse": 5.9439343550282135,
+          "mae": 4.550325735735382,
+          "nrmse": 1.1917624503250037,
+          "reference_std": 4.9875160552400795,
+          "normalized_num_queries": 29241
+        },
+        "hh102:LS003": {
+          "n": 79121,
+          "rmse": 7.007791620394077,
+          "mae": 5.542442013319672,
+          "nrmse": 0.8835763878094771,
+          "reference_std": 7.9311666960312035,
+          "normalized_num_queries": 79121
+        },
+        "hh102:LS004": {
+          "n": 28022,
+          "rmse": 6.745030736798181,
+          "mae": 5.452669612482115,
+          "nrmse": 0.9178166928719875,
+          "reference_std": 7.348995490256294,
+          "normalized_num_queries": 28022
+        },
+        "hh102:LS006": {
+          "n": 33178,
+          "rmse": 7.810262161111433,
+          "mae": 6.265897607219838,
+          "nrmse": 0.8674607960096975,
+          "reference_std": 9.003590936948948,
+          "normalized_num_queries": 33178
+        },
+        "hh102:LS008": {
+          "n": 85652,
+          "rmse": 8.712013946741209,
+          "mae": 6.704986821027961,
+          "nrmse": 0.8023041962950377,
+          "reference_std": 10.858741593241612,
+          "normalized_num_queries": 85652
+        },
+        "hh102:LS009": {
+          "n": 111352,
+          "rmse": 19.18667722048918,
+          "mae": 13.648410050834217,
+          "nrmse": 1.1342084773631982,
+          "reference_std": 16.916358503239426,
+          "normalized_num_queries": 111352
+        },
+        "hh102:LS010": {
+          "n": 36487,
+          "rmse": 7.366887527012197,
+          "mae": 6.130247704467263,
+          "nrmse": 1.0116584921994145,
+          "reference_std": 7.281990497599719,
+          "normalized_num_queries": 36487
+        },
+        "hh102:LS011": {
+          "n": 22567,
+          "rmse": 6.164300813628835,
+          "mae": 4.813416971483973,
+          "nrmse": 1.6544059715720518,
+          "reference_std": 3.7259904277130875,
+          "normalized_num_queries": 22567
+        },
+        "hh102:LS012": {
+          "n": 22559,
+          "rmse": 8.903487613793496,
+          "mae": 7.149522906505098,
+          "nrmse": 2.6317601533793185,
+          "reference_std": 3.3830923393079533,
+          "normalized_num_queries": 22559
+        },
+        "hh102:LS013": {
+          "n": 235409,
+          "rmse": 10.119562784976152,
+          "mae": 6.450191953766405,
+          "nrmse": 0.9967463649982228,
+          "reference_std": 10.152595625462048,
+          "normalized_num_queries": 235409
+        },
+        "hh102:LS014": {
+          "n": 41751,
+          "rmse": 8.738611321096842,
+          "mae": 7.238411791204524,
+          "nrmse": 1.3283682567977,
+          "reference_std": 6.57845539170217,
+          "normalized_num_queries": 41751
+        },
+        "hh102:LS015": {
+          "n": 16343,
+          "rmse": 6.414503850643527,
+          "mae": 5.195594771958868,
+          "nrmse": 1.349494738071603,
+          "reference_std": 4.753263328621574,
+          "normalized_num_queries": 16343
+        },
+        "hh102:LS016": {
+          "n": 21796,
+          "rmse": 6.264736556344271,
+          "mae": 5.14845189695556,
+          "nrmse": 1.4627317849770052,
+          "reference_std": 4.282901773712913,
+          "normalized_num_queries": 21796
+        },
+        "hh102:LS017": {
+          "n": 23640,
+          "rmse": 8.295079838663236,
+          "mae": 6.806073964509464,
+          "nrmse": 2.247463249690484,
+          "reference_std": 3.690863394454,
+          "normalized_num_queries": 23640
+        },
+        "hh102:LS018": {
+          "n": 19661,
+          "rmse": 8.248346568102289,
+          "mae": 6.615969441658689,
+          "nrmse": 3.8121451827715584,
+          "reference_std": 2.1637021080360483,
+          "normalized_num_queries": 19661
+        },
+        "hh102:LS019": {
+          "n": 19538,
+          "rmse": 8.11230565817171,
+          "mae": 6.759575767519042,
+          "nrmse": 2.190067520514749,
+          "reference_std": 3.7041349557410044,
+          "normalized_num_queries": 19538
+        },
+        "hh102:LS020": {
+          "n": 64119,
+          "rmse": 8.720325732104289,
+          "mae": 7.344697580209761,
+          "nrmse": 1.7659273144092749,
+          "reference_std": 4.938100034440743,
+          "normalized_num_queries": 64119
+        },
+        "hh102:LS021": {
+          "n": 17910,
+          "rmse": 8.76554747426503,
+          "mae": 7.614526138912693,
+          "nrmse": 2.452387598025542,
+          "reference_std": 3.574291225955603,
+          "normalized_num_queries": 17910
+        },
+        "hh102:LS022": {
+          "n": 22881,
+          "rmse": 9.47781511211805,
+          "mae": 8.076893181594736,
+          "nrmse": 3.5524329309900295,
+          "reference_std": 2.6679786209156306,
+          "normalized_num_queries": 22881
+        },
+        "hh102:LS023": {
+          "n": 3330,
+          "rmse": 10.464998229892927,
+          "mae": 6.959028752358468,
+          "nrmse": 1.2669639242162114,
+          "reference_std": 8.25990229861276,
+          "normalized_num_queries": 3330
+        },
+        "hh102:LS024": {
+          "n": 17531,
+          "rmse": 30.20591053079524,
+          "mae": 27.83248748461605,
+          "nrmse": null,
+          "reference_std": null,
+          "normalized_num_queries": 0
+        },
+        "hh104:LS001": {
+          "n": 28397,
+          "rmse": 7.642767572920086,
+          "mae": 5.972563475593948,
+          "nrmse": 1.2222508795430016,
+          "reference_std": 6.253026854664821,
+          "normalized_num_queries": 28397
+        },
+        "hh104:LS002": {
+          "n": 24125,
+          "rmse": 6.302656473974063,
+          "mae": 5.31796335483215,
+          "nrmse": 1.4824981523514877,
+          "reference_std": 4.251375601363823,
+          "normalized_num_queries": 24125
+        },
+        "hh104:LS003": {
+          "n": 30387,
+          "rmse": 5.647422825802394,
+          "mae": 4.75300030600508,
+          "nrmse": 1.100156851403566,
+          "reference_std": 5.133288783865214,
+          "normalized_num_queries": 30387
+        },
+        "hh104:LS004": {
+          "n": 21353,
+          "rmse": 6.849829679544836,
+          "mae": 5.807668439511119,
+          "nrmse": 1.7115853723195904,
+          "reference_std": 4.002037987892913,
+          "normalized_num_queries": 21353
+        },
+        "hh104:LS005": {
+          "n": 30149,
+          "rmse": 6.515103499637197,
+          "mae": 5.21456604196229,
+          "nrmse": 0.8872724389322447,
+          "reference_std": 7.342844445250162,
+          "normalized_num_queries": 30149
+        },
+        "hh104:LS006": {
+          "n": 22289,
+          "rmse": 7.871397041851763,
+          "mae": 6.336431741404273,
+          "nrmse": 0.8031932536726094,
+          "reference_std": 9.800128432179577,
+          "normalized_num_queries": 22289
+        },
+        "hh104:LS007": {
+          "n": 36018,
+          "rmse": 5.691356813433471,
+          "mae": 4.710330312339024,
+          "nrmse": 0.8522357888678013,
+          "reference_std": 6.678148099124611,
+          "normalized_num_queries": 36018
+        },
+        "hh104:LS009": {
+          "n": 4770,
+          "rmse": 17.45071411144111,
+          "mae": 16.365803180150767,
+          "nrmse": 1.7346676606311147,
+          "reference_std": 10.059975468207039,
+          "normalized_num_queries": 4770
+        },
+        "hh104:LS010": {
+          "n": 12027,
+          "rmse": 22.217393898452322,
+          "mae": 20.92611543557546,
+          "nrmse": 1.5481940314554483,
+          "reference_std": 14.350522897679614,
+          "normalized_num_queries": 12027
+        },
+        "hh104:LS011": {
+          "n": 10086,
+          "rmse": 8.796270197860457,
+          "mae": 7.5702880802264225,
+          "nrmse": 1.359083376675479,
+          "reference_std": 6.472207922502478,
+          "normalized_num_queries": 10086
+        },
+        "hh104:LS012": {
+          "n": 38163,
+          "rmse": 7.916030223640883,
+          "mae": 6.477952308800724,
+          "nrmse": 1.0010947690416667,
+          "reference_std": 7.907373475958506,
+          "normalized_num_queries": 38163
+        },
+        "hh104:LS013": {
+          "n": 23786,
+          "rmse": 5.24153549863908,
+          "mae": 4.285413500178725,
+          "nrmse": 1.032949524030532,
+          "reference_std": 5.07433846156083,
+          "normalized_num_queries": 23786
+        },
+        "hh104:LS015": {
+          "n": 53607,
+          "rmse": 11.074651515214068,
+          "mae": 9.10155874715894,
+          "nrmse": 0.8480351010449017,
+          "reference_std": 13.059190004716196,
+          "normalized_num_queries": 53607
+        },
+        "hh104:LS016": {
+          "n": 25918,
+          "rmse": 7.769302318432587,
+          "mae": 6.75090940683581,
+          "nrmse": 1.141496722866826,
+          "reference_std": 6.806241457198647,
+          "normalized_num_queries": 25918
+        },
+        "hh104:LS017": {
+          "n": 53585,
+          "rmse": 11.620213599593766,
+          "mae": 9.118071200303248,
+          "nrmse": 0.9251976000640894,
+          "reference_std": 12.559710054142837,
+          "normalized_num_queries": 53585
+        },
+        "hh104:LS018": {
+          "n": 27242,
+          "rmse": 10.180737869556731,
+          "mae": 8.903112229775092,
+          "nrmse": 1.284842660466083,
+          "reference_std": 7.923723412066361,
+          "normalized_num_queries": 27242
+        },
+        "hh104:LS019": {
+          "n": 25635,
+          "rmse": 33.64589572442055,
+          "mae": 32.129987276463055,
+          "nrmse": 1.242444189560382,
+          "reference_std": 27.080408123865574,
+          "normalized_num_queries": 25635
+        },
+        "hh104:LS020": {
+          "n": 16535,
+          "rmse": 7.891107538056118,
+          "mae": 6.677581996531295,
+          "nrmse": 0.8509841166646236,
+          "reference_std": 9.272919885960734,
+          "normalized_num_queries": 16535
+        },
+        "hh104:LS021": {
+          "n": 33107,
+          "rmse": 6.353815942306118,
+          "mae": 5.441898976881164,
+          "nrmse": 0.8977479558733304,
+          "reference_std": 7.077505329572281,
+          "normalized_num_queries": 33107
+        },
+        "hh104:LS022": {
+          "n": 52987,
+          "rmse": 15.023711594388695,
+          "mae": 12.77893838667007,
+          "nrmse": 1.6399173967346712,
+          "reference_std": 9.161261185656805,
+          "normalized_num_queries": 52987
+        },
+        "hh104:LS023": {
+          "n": 10194,
+          "rmse": 10.370124668766614,
+          "mae": 9.350628199005726,
+          "nrmse": 0.858700411034835,
+          "reference_std": 12.07653395235877,
+          "normalized_num_queries": 10194
+        },
+        "hh104:LS024": {
+          "n": 36624,
+          "rmse": 19.17045845782558,
+          "mae": 11.749846610766719,
+          "nrmse": 2.125328967496358,
+          "reference_std": 9.019995845823539,
+          "normalized_num_queries": 36624
+        },
+        "hh104:LS025": {
+          "n": 38546,
+          "rmse": 6.577278231519908,
+          "mae": 5.452882581412041,
+          "nrmse": 0.8016762943734042,
+          "reference_std": 8.204406538752346,
+          "normalized_num_queries": 38546
+        },
+        "hh104:LS026": {
+          "n": 25624,
+          "rmse": 7.592175227434525,
+          "mae": 6.8049987094163376,
+          "nrmse": 1.8636011926934057,
+          "reference_std": 4.073927006057442,
+          "normalized_num_queries": 25624
+        },
+        "hh104:LS027": {
+          "n": 8373,
+          "rmse": 47.64001955361217,
+          "mae": 41.71416854607821,
+          "nrmse": 1.2888025588486614,
+          "reference_std": 36.96456003018096,
+          "normalized_num_queries": 8373
+        },
+        "hh105:LS001": {
+          "n": 16479,
+          "rmse": 6.614466287774922,
+          "mae": 4.683061674907302,
+          "nrmse": 0.6410020556911026,
+          "reference_std": 10.31894707520629,
+          "normalized_num_queries": 16479
+        },
+        "hh105:LS002": {
+          "n": 9743,
+          "rmse": 7.865386054448547,
+          "mae": 7.191353840100182,
+          "nrmse": 2.1764190082353667,
+          "reference_std": 3.6139116708164463,
+          "normalized_num_queries": 9743
+        },
+        "hh105:LS003": {
+          "n": 11144,
+          "rmse": 5.551741805877728,
+          "mae": 4.773256513598319,
+          "nrmse": 0.89993514067629,
+          "reference_std": 6.169046584519039,
+          "normalized_num_queries": 11144
+        },
+        "hh105:LS004": {
+          "n": 23447,
+          "rmse": 7.8326401035685835,
+          "mae": 5.8487531960775705,
+          "nrmse": 0.5583120681476961,
+          "reference_std": 14.02914346729925,
+          "normalized_num_queries": 23447
+        },
+        "hh105:LS005": {
+          "n": 15232,
+          "rmse": 7.706197377813448,
+          "mae": 6.493270216180997,
+          "nrmse": 0.8835166062531524,
+          "reference_std": 8.722187362718799,
+          "normalized_num_queries": 15232
+        },
+        "hh105:LS006": {
+          "n": 19187,
+          "rmse": 7.783935360826962,
+          "mae": 6.660801884927589,
+          "nrmse": 0.7733954731397799,
+          "reference_std": 10.064624931441937,
+          "normalized_num_queries": 19187
+        },
+        "hh105:LS007": {
+          "n": 25053,
+          "rmse": 6.391501458648042,
+          "mae": 5.406637329496234,
+          "nrmse": 0.5407428948383456,
+          "reference_std": 11.819852872146889,
+          "normalized_num_queries": 25053
+        },
+        "hh105:LS008": {
+          "n": 6748,
+          "rmse": 7.087180528682668,
+          "mae": 6.400050531991078,
+          "nrmse": 2.2568851899285423,
+          "reference_std": 3.1402485869948316,
+          "normalized_num_queries": 6748
+        },
+        "hh105:LS010": {
+          "n": 8311,
+          "rmse": 7.9227469118372,
+          "mae": 7.043066125644155,
+          "nrmse": 1.287876413663978,
+          "reference_std": 6.1517912959498755,
+          "normalized_num_queries": 8311
+        },
+        "hh105:LS011": {
+          "n": 8682,
+          "rmse": 37.71952283835997,
+          "mae": 35.58449650788412,
+          "nrmse": 1.795338330879768,
+          "reference_std": 21.009701731191978,
+          "normalized_num_queries": 8682
+        },
+        "hh105:LS012": {
+          "n": 15652,
+          "rmse": 8.605973122660584,
+          "mae": 6.756330156643129,
+          "nrmse": 0.6581056647995543,
+          "reference_std": 13.076886559367013,
+          "normalized_num_queries": 15652
+        },
+        "hh105:LS014": {
+          "n": 20205,
+          "rmse": 12.847940058696931,
+          "mae": 9.393246739195645,
+          "nrmse": 0.8584405337930245,
+          "reference_std": 14.966604619574792,
+          "normalized_num_queries": 20205
+        },
+        "hh105:LS015": {
+          "n": 22305,
+          "rmse": 12.485638423989398,
+          "mae": 9.173233893162946,
+          "nrmse": 0.7943316323818188,
+          "reference_std": 15.71842026050375,
+          "normalized_num_queries": 22305
+        },
+        "hh105:LS016": {
+          "n": 21973,
+          "rmse": 8.693859719812558,
+          "mae": 6.946384570901658,
+          "nrmse": 0.6595361922328041,
+          "reference_std": 13.181778077075997,
+          "normalized_num_queries": 21973
+        },
+        "hh105:LS017": {
+          "n": 15531,
+          "rmse": 6.9238593708158085,
+          "mae": 5.634561427615429,
+          "nrmse": 0.6522874163104194,
+          "reference_std": 10.61473699734963,
+          "normalized_num_queries": 15531
+        },
+        "hh105:LS018": {
+          "n": 20755,
+          "rmse": 7.809817549293314,
+          "mae": 6.037233192666242,
+          "nrmse": 0.5598405668845587,
+          "reference_std": 13.950074380557933,
+          "normalized_num_queries": 20755
+        },
+        "hh105:LS019": {
+          "n": 45506,
+          "rmse": 5.4018590428298845,
+          "mae": 4.032657169862951,
+          "nrmse": 0.42070001054962325,
+          "reference_std": 12.840168546163403,
+          "normalized_num_queries": 45506
+        },
+        "hh106:LS001": {
+          "n": 11250,
+          "rmse": 11.524946554613013,
+          "mae": 10.801081636386447,
+          "nrmse": 0.9959877183298218,
+          "reference_std": 11.571374167082372,
+          "normalized_num_queries": 11250
+        },
+        "hh106:LS002": {
+          "n": 20830,
+          "rmse": 15.942089114685679,
+          "mae": 13.247964090117456,
+          "nrmse": 0.9215347928981265,
+          "reference_std": 17.299497791667257,
+          "normalized_num_queries": 20830
+        },
+        "hh106:LS003": {
+          "n": 19021,
+          "rmse": 4.623719943068691,
+          "mae": 3.751470468177272,
+          "nrmse": 1.1197752477929763,
+          "reference_std": 4.129149980928604,
+          "normalized_num_queries": 19021
+        },
+        "hh106:LS004": {
+          "n": 9642,
+          "rmse": 8.422741882388651,
+          "mae": 7.7361704868489936,
+          "nrmse": 1.0848983815720388,
+          "reference_std": 7.763622865935087,
+          "normalized_num_queries": 9642
+        },
+        "hh106:LS006": {
+          "n": 12659,
+          "rmse": 5.440209869266951,
+          "mae": 4.735193300853645,
+          "nrmse": 0.9400131748353888,
+          "reference_std": 5.787376193125823,
+          "normalized_num_queries": 12659
+        },
+        "hh106:LS007": {
+          "n": 15402,
+          "rmse": 7.240998216989103,
+          "mae": 6.1525154589306394,
+          "nrmse": 0.8100906287248325,
+          "reference_std": 8.93850386639726,
+          "normalized_num_queries": 15402
+        },
+        "hh106:LS008": {
+          "n": 14941,
+          "rmse": 5.337300192614525,
+          "mae": 4.525723536229502,
+          "nrmse": 1.0576833723929122,
+          "reference_std": 5.046217357600479,
+          "normalized_num_queries": 14941
+        },
+        "hh106:LS009": {
+          "n": 15716,
+          "rmse": 10.38122295776859,
+          "mae": 9.372163808688647,
+          "nrmse": 1.3162869312562007,
+          "reference_std": 7.886747722900549,
+          "normalized_num_queries": 15716
+        },
+        "hh106:LS010": {
+          "n": 10017,
+          "rmse": 4.253424657091925,
+          "mae": 3.4149303580039727,
+          "nrmse": 2.2038022981322443,
+          "reference_std": 1.9300391240615211,
+          "normalized_num_queries": 10017
+        },
+        "hh106:LS011": {
+          "n": 9795,
+          "rmse": 6.908031798771721,
+          "mae": 5.468496376668512,
+          "nrmse": 1.7172163798287592,
+          "reference_std": 4.022808004813342,
+          "normalized_num_queries": 9795
+        },
+        "hh106:LS012": {
+          "n": 21982,
+          "rmse": 10.225298511215357,
+          "mae": 8.07744115711983,
+          "nrmse": 0.7340232169774992,
+          "reference_std": 13.9304837704184,
+          "normalized_num_queries": 21982
+        },
+        "hh106:LS013": {
+          "n": 15905,
+          "rmse": 7.952118157346611,
+          "mae": 6.47134882535098,
+          "nrmse": 0.7927158110624576,
+          "reference_std": 10.031486752722369,
+          "normalized_num_queries": 15905
+        },
+        "hh106:LS014": {
+          "n": 19836,
+          "rmse": 4.961543333367396,
+          "mae": 4.078411781251803,
+          "nrmse": 1.4145486637114393,
+          "reference_std": 3.5075098232035975,
+          "normalized_num_queries": 19836
+        },
+        "hh106:LS015": {
+          "n": 16291,
+          "rmse": 7.879202485189298,
+          "mae": 6.273374677853253,
+          "nrmse": 1.083694783124699,
+          "reference_std": 7.27068415192569,
+          "normalized_num_queries": 16291
+        },
+        "hh106:LS016": {
+          "n": 29021,
+          "rmse": 14.132803371657404,
+          "mae": 12.342153336678853,
+          "nrmse": 0.7660451329217185,
+          "reference_std": 18.44904792718215,
+          "normalized_num_queries": 29021
+        },
+        "hh106:LS017": {
+          "n": 15686,
+          "rmse": 5.225621385025934,
+          "mae": 4.404653008154699,
+          "nrmse": 1.0694672903654994,
+          "reference_std": 4.886190940201672,
+          "normalized_num_queries": 15686
+        },
+        "hh106:LS018": {
+          "n": 13257,
+          "rmse": 5.718192882457259,
+          "mae": 4.899738204796641,
+          "nrmse": 2.853377549544685,
+          "reference_std": 2.004008506820177,
+          "normalized_num_queries": 13257
+        },
+        "hh106:LS020": {
+          "n": 13951,
+          "rmse": 6.426422252323271,
+          "mae": 5.1554891102186335,
+          "nrmse": 1.2490679245600467,
+          "reference_std": 5.144974205135257,
+          "normalized_num_queries": 13951
+        },
+        "hh106:LS021": {
+          "n": 12065,
+          "rmse": 4.650311109359874,
+          "mae": 3.863365958174679,
+          "nrmse": 1.4868845903628436,
+          "reference_std": 3.1275535031438197,
+          "normalized_num_queries": 12065
+        },
+        "hh106:LS022": {
+          "n": 27952,
+          "rmse": 15.544243640156205,
+          "mae": 13.332550523277003,
+          "nrmse": 1.2415040618332636,
+          "reference_std": 12.520493583567369,
+          "normalized_num_queries": 27952
+        },
+        "hh106:LS023": {
+          "n": 36775,
+          "rmse": 6.917346161675153,
+          "mae": 5.49005875958949,
+          "nrmse": 0.8453935396654562,
+          "reference_std": 8.182397708424084,
+          "normalized_num_queries": 36775
+        },
+        "hh106:LS024": {
+          "n": 22881,
+          "rmse": 10.432727365283903,
+          "mae": 9.141760469915713,
+          "nrmse": 0.9474671111190135,
+          "reference_std": 11.01117626443228,
+          "normalized_num_queries": 22881
+        },
+        "hh106:LS025": {
+          "n": 6887,
+          "rmse": 34.434103470476245,
+          "mae": 32.90579123266449,
+          "nrmse": 1.079001521954661,
+          "reference_std": 31.91293317927604,
+          "normalized_num_queries": 6887
+        }
+      },
+      "change_diagnostics": {
+        "n_with_last": 2717714,
+        "n_eligible_reference_rows": 2766587,
+        "pred_abs_delta_mean_sigma": 1.0275750183108687,
+        "true_abs_delta_mean_sigma": 0.6741252767637396,
+        "pred_abs_delta_rms_sigma": 1.479550784704327,
+        "true_abs_delta_rms_sigma": 1.2170925544809361,
+        "thresholds_sigma": {
+          "0.5": {
+            "pred_jump_rate": 0.6321886703310209,
+            "true_jump_rate": 0.3359006871216029,
+            "false_jump_rate": 0.38625035599772456,
+            "missed_jump_rate": 0.08996237278830664,
+            "false_jump_count": 1049718,
+            "missed_jump_count": 244492
+          },
+          "1.0": {
+            "pred_jump_rate": 0.35763255441889763,
+            "true_jump_rate": 0.20320902052239492,
+            "false_jump_rate": 0.23292186006327376,
+            "missed_jump_rate": 0.07849832616677105,
+            "false_jump_count": 633015,
+            "missed_jump_count": 213336
+          },
+          "2.0": {
+            "pred_jump_rate": 0.12661155662442775,
+            "true_jump_rate": 0.10543088787120351,
+            "false_jump_rate": 0.07152408237217014,
+            "missed_jump_rate": 0.050343413618945926,
+            "false_jump_count": 194382,
+            "missed_jump_count": 136819
+          },
+          "3.0": {
+            "pred_jump_rate": 0.05647650930156742,
+            "true_jump_rate": 0.049107080435984066,
+            "false_jump_rate": 0.028783013959526278,
+            "missed_jump_rate": 0.021413585093942925,
+            "false_jump_count": 78224,
+            "missed_jump_count": 58196
+          }
+        }
+      },
+      "prediction_csv": "/root/autodl-tmp/smart_home_nightly_20260923/g3/smoke_hh103_seed2_r2/g3_val_predictions.csv"
+    },
+    "test": {
+      "n": 62583,
+      "raw_n": 62583,
+      "raw_num_points": 62583,
+      "pooled_nrmse": 2.1235317900739696,
+      "macro_nrmse": 1.9234392699910625,
+      "pooled_num_points": 62583,
+      "macro_num_devices": 8,
+      "rmse": 15.045883823553321,
+      "mae": 11.068098842005273,
+      "reference_devices": 9,
+      "evaluated_devices": 8,
+      "excluded_devices": [],
+      "per_device": {
+        "hh103:LS001": {
+          "n": 5034,
+          "rmse": 14.755071508991241,
+          "mae": 14.270019179826509,
+          "nrmse": 5.878805207564341,
+          "reference_std": 2.509875899614038,
+          "normalized_num_queries": 5034
+        },
+        "hh103:LS002": {
+          "n": 5633,
+          "rmse": 9.948319503650199,
+          "mae": 9.381348467541908,
+          "nrmse": 2.477748330482645,
+          "reference_std": 4.015064557308106,
+          "normalized_num_queries": 5633
+        },
+        "hh103:LS003": {
+          "n": 7989,
+          "rmse": 10.390421361883444,
+          "mae": 8.720239165250344,
+          "nrmse": 0.7921242240842571,
+          "reference_std": 13.117161482967386,
+          "normalized_num_queries": 7989
+        },
+        "hh103:LS004": {
+          "n": 7721,
+          "rmse": 9.576877263410452,
+          "mae": 7.801689533692632,
+          "nrmse": 0.7604837050715357,
+          "reference_std": 12.593139339533375,
+          "normalized_num_queries": 7721
+        },
+        "hh103:LS005": {
+          "n": 15162,
+          "rmse": 9.651444657175634,
+          "mae": 8.061996478327439,
+          "nrmse": 1.301688618441865,
+          "reference_std": 7.414557153252608,
+          "normalized_num_queries": 15162
+        },
+        "hh103:LS007": {
+          "n": 10630,
+          "rmse": 8.067711243289176,
+          "mae": 6.456340321301292,
+          "nrmse": 0.9234342852841149,
+          "reference_std": 8.73663819056379,
+          "normalized_num_queries": 10630
+        },
+        "hh103:LS008": {
+          "n": 4626,
+          "rmse": 40.74498227651162,
+          "mae": 39.634618764721466,
+          "nrmse": 2.2685438384733696,
+          "reference_std": 17.960852942533926,
+          "normalized_num_queries": 4626
+        },
+        "hh103:LS009": {
+          "n": 5788,
+          "rmse": 14.152228808980672,
+          "mae": 11.035754518667089,
+          "nrmse": 0.9846859505263739,
+          "reference_std": 14.372327340930836,
+          "normalized_num_queries": 5788
+        }
+      },
+      "change_diagnostics": {
+        "n_with_last": 60035,
+        "n_eligible_reference_rows": 62583,
+        "pred_abs_delta_mean_sigma": 1.4022226766712187,
+        "true_abs_delta_mean_sigma": 0.42133483350876294,
+        "pred_abs_delta_rms_sigma": 2.131457757079618,
+        "true_abs_delta_rms_sigma": 0.6345762118830404,
+        "thresholds_sigma": {
+          "0.5": {
+            "pred_jump_rate": 0.6927292412759224,
+            "true_jump_rate": 0.26551178479220455,
+            "false_jump_rate": 0.49591071874739734,
+            "missed_jump_rate": 0.06869326226367951,
+            "false_jump_count": 29772,
+            "missed_jump_count": 4124
+          },
+          "1.0": {
+            "pred_jump_rate": 0.4364953776963438,
+            "true_jump_rate": 0.10403931040226534,
+            "false_jump_rate": 0.37556425418505873,
+            "missed_jump_rate": 0.04310818689098026,
+            "false_jump_count": 22547,
+            "missed_jump_count": 2588
+          },
+          "2.0": {
+            "pred_jump_rate": 0.21334221704005996,
+            "true_jump_rate": 0.015357708003664528,
+            "false_jump_rate": 0.20986091446656116,
+            "missed_jump_rate": 0.011876405430165736,
+            "false_jump_count": 12599,
+            "missed_jump_count": 713
+          },
+          "3.0": {
+            "pred_jump_rate": 0.10317314899641876,
+            "true_jump_rate": 0.0029649371200133256,
+            "false_jump_rate": 0.10265678354293328,
+            "missed_jump_rate": 0.0024485716665278586,
+            "false_jump_count": 6163,
+            "missed_jump_count": 147
+          }
+        }
+      },
+      "prediction_csv": "/root/autodl-tmp/smart_home_nightly_20260923/g3/smoke_hh103_seed2_r2/g3_test_predictions.csv",
+      "test_row_order_hash": {
+        "sha256": "c520bf615b3104432bac857d8f3fe25e899dc1f95b7b8b0b526389b99ddf5c36",
+        "rows": 62583,
+        "columns": [
+          "anchor_time",
+          "query_time",
+          "device_name",
+          "label"
+        ]
+      }
+    }
+  },
+  "test_row_order_hash": {
+    "assert_equal": true,
+    "arms": {
+      "mse_continuation": {
+        "sha256": "c520bf615b3104432bac857d8f3fe25e899dc1f95b7b8b0b526389b99ddf5c36",
+        "rows": 62583,
+        "columns": [
+          "anchor_time",
+          "query_time",
+          "device_name",
+          "label"
+        ]
+      },
+      "g3": {
+        "sha256": "c520bf615b3104432bac857d8f3fe25e899dc1f95b7b8b0b526389b99ddf5c36",
+        "rows": 62583,
+        "columns": [
+          "anchor_time",
+          "query_time",
+          "device_name",
+          "label"
+        ]
+      },
+      "original_mse": {
+        "sha256": "c520bf615b3104432bac857d8f3fe25e899dc1f95b7b8b0b526389b99ddf5c36",
+        "rows": 62583,
+        "columns": [
+          "anchor_time",
+          "query_time",
+          "device_name",
+          "label"
+        ]
+      }
+    },
+    "sha256": "c520bf615b3104432bac857d8f3fe25e899dc1f95b7b8b0b526389b99ddf5c36",
+    "rows": 62583,
+    "columns": [
+      "anchor_time",
+      "query_time",
+      "device_name",
+      "label"
+    ]
+  },
+  "training": {
+    "discriminator": {
+      "seed": 1002,
+      "steps": 5,
+      "loss_mean_last20": 1.4353949069976806,
+      "accuracy_mean_last20": 0.55,
+      "elapsed_sec": 0.5322084426879883
+    },
+    "branches": {
+      "mse_continuation": {
+        "branch": "mse_continuation",
+        "steps": 5,
+        "trainable_parameters": [
+          "context_tower.timemixer_backbone.timemixer.projection_layer.weight",
+          "context_tower.timemixer_backbone.timemixer.projection_layer.bias"
+        ],
+        "best_step": 1,
+        "best_source_val_pooled_nrmse": 1.2599891544717146,
+        "first_projection_grad_norm": 1.540744662284851,
+        "history": [
+          {
+            "step": 1,
+            "mse": 0.316877543926239,
+            "adv": -0.0,
+            "loss": 0.316877543926239,
+            "source_val_pooled_nrmse": 1.2599891544717146
+          },
+          {
+            "step": 5,
+            "mse": 0.4798511862754822,
+            "adv": -0.0,
+            "loss": 0.4798511862754822,
+            "source_val_pooled_nrmse": 1.2601524920277076
+          }
+        ]
+      },
+      "g3": {
+        "branch": "g3",
+        "steps": 5,
+        "trainable_parameters": [
+          "context_tower.timemixer_backbone.timemixer.projection_layer.weight",
+          "context_tower.timemixer_backbone.timemixer.projection_layer.bias"
+        ],
+        "best_step": 1,
+        "best_source_val_pooled_nrmse": 1.2599891544717146,
+        "first_projection_grad_norm": 1.5451107025146484,
+        "history": [
+          {
+            "step": 1,
+            "mse": 0.316877543926239,
+            "adv": 1.1672334671020508,
+            "loss": 0.32854989171028137,
+            "source_val_pooled_nrmse": 1.2599891544717146
+          },
+          {
+            "step": 5,
+            "mse": 0.479851096868515,
+            "adv": 0.9789848327636719,
+            "loss": 0.4896409511566162,
+            "source_val_pooled_nrmse": 1.2601527851208167
+          }
+        ]
+      }
+    },
+    "batch_schedule": {
+      "seed": 2002,
+      "steps": 5,
+      "shared_between": [
+        "mse_continuation",
+        "g3"
+      ]
+    }
+  }
+}

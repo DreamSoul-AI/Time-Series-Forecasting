@@ -1,0 +1,105 @@
+--- baseline/src/model/timemixer.py
++++ src/model/timemixer.py
+@@ -137,6 +137,7 @@
+         self.num_features = num_features
+         self.affine = affine
+         self.non_norm = non_norm
++        self.enabled = True
+         # legacy: 反归一化后仍施加 affine（保留旧行为，默认）；
+         # inverse_affine: 先逆 affine 再反标准化；接近零的 weight 使用带符号下限。
+         self.denorm_mode = str(denorm_mode or 'legacy').lower()
+@@ -147,6 +148,9 @@
+             self.bias = nn.Parameter(torch.zeros(num_features))
+ 
+     def forward(self, x, mode='norm', valid_mask=None):
++        # Disable BOTH standardization and affine/inverse operations.
++        if not self.enabled:
++            return x
+         # valid_mask: [B, T, 1] float, 1=有效, 0=padding。提供时统计量只在有效位置上计算,
+         # 避免右侧 padding 零值稀释 mean/std（E0.1 修复）。
+         if mode == 'norm':
+--- baseline/src/casas/dual_tower_model.py
++++ src/casas/dual_tower_model.py
+@@ -47,6 +47,8 @@
+     context_backbone: str = 'legacy'  # legacy | timemixer_full | tfmixer_full
+     timemixer_pred_len: int = 0  # 0 表示沿用 context_max_len，仅在 timemixer_full 下生效
+     timemixer_denorm_mode: str = 'legacy'  # legacy | inverse_affine
++    timemixer_internal_normalization: bool = True
++    sample_device_normalization: bool = False
+     tfmixer_num_freqs: int = 32
+     tfmixer_npatch: int = 16
+     tfmixer_te_dim: int = 8
+@@ -842,6 +844,9 @@
+             )
+         for normalize_layer in self.timemixer.normalize_layers:
+             normalize_layer.denorm_mode = denorm_mode
++            normalize_layer.enabled = bool(cfg.timemixer_internal_normalization)
++            if not normalize_layer.enabled:
++                normalize_layer.requires_grad_(False)
+         self.timemixer.use_device_embedding = bool(cfg.use_device_embedding)
+         self.use_shared_device_embedding = bool(
+             device_embedding.is_semantic or cfg.timemixer_share_device_embedding
+@@ -3218,6 +3223,25 @@
+         return self
+ 
+     def forward(self, batch: dict) -> dict:
++        if not self.cfg.sample_device_normalization:
++            return self._forward_core(batch)
++        if self.cfg.timemixer_internal_normalization:
++            raise ValueError("Sample-device ablation requires internal normalization disabled")
++        if (self.prediction_mode != "query_decoder"
++                or self.query_decoder_mode != "metadata_attention_hypernetwork"
++                or self.cfg.context_backbone != "timemixer_full"):
++            raise ValueError("Sample-device ablation is validated for E3a MAHV only")
++        from .sample_device_normalization import normalize_context, restore_queries
++        normalized_batch, stats = normalize_context(batch, self.cfg.num_sensors)
++        outputs = self._forward_core(normalized_batch)
++        outputs["prediction"] = restore_queries(outputs["prediction"], batch, stats)
++        # The unused fixed-slot head has no guaranteed query-device alignment.
++        if "timemixer_predicted_steps" in outputs:
++            outputs["sample_normalized_timemixer_predicted_steps"] = outputs.pop(
++                "timemixer_predicted_steps")
++        return outputs
++
++    def _forward_core(self, batch: dict) -> dict:
+         """
+         Args:
+             batch: {
+--- baseline/src/train.py
++++ src/train.py
+@@ -241,6 +241,8 @@
+     model_cfg = cfg.get('model', {})
+ 
+     dual_cfg = DualTowerConfig(
++        timemixer_internal_normalization=bool(model_cfg.get("timemixer_internal_normalization", True)),
++        sample_device_normalization=bool(model_cfg.get("sample_device_normalization", False)),
+         num_sensors=model_cfg.get('num_sensors', 16),
+         d_model=model_cfg.get('d_model', 64),
+         pred_len=model_cfg.get('pred_len', 96),
+@@ -833,6 +835,8 @@
+             'num_sensors': model_cfg_runtime.get('num_sensors', 16),
+             'context_backbone': model_cfg_runtime.get('context_backbone', 'legacy'),
+             'timemixer_pred_len': model_cfg_runtime.get('timemixer_pred_len', 0),
++            'timemixer_internal_normalization': model_cfg_runtime.get('timemixer_internal_normalization', True),
++            'sample_device_normalization': model_cfg_runtime.get('sample_device_normalization', False),
+             'timemixer_denorm_mode': model_cfg_runtime.get(
+                 'timemixer_denorm_mode', 'legacy'
+             ),
+@@ -901,6 +905,8 @@
+             'rff_dim': model_cfg_runtime.get('rff_dim', 16),
+             'context_backbone': model_cfg_runtime.get('context_backbone', 'legacy'),
+             'timemixer_pred_len': model_cfg_runtime.get('timemixer_pred_len', 0),
++            'timemixer_internal_normalization': model_cfg_runtime.get('timemixer_internal_normalization', True),
++            'sample_device_normalization': model_cfg_runtime.get('sample_device_normalization', False),
+             'timemixer_denorm_mode': model_cfg_runtime.get(
+                 'timemixer_denorm_mode', 'legacy'
+             ),
+@@ -1097,6 +1103,8 @@
+         'model_settings': {
+             'context_backbone': model_cfg_runtime.get('context_backbone', 'legacy'),
+             'timemixer_pred_len': model_cfg_runtime.get('timemixer_pred_len', 0),
++            'timemixer_internal_normalization': model_cfg_runtime.get('timemixer_internal_normalization', True),
++            'sample_device_normalization': model_cfg_runtime.get('sample_device_normalization', False),
+             'timemixer_denorm_mode': model_cfg_runtime.get(
+                 'timemixer_denorm_mode', 'legacy'
+             ),

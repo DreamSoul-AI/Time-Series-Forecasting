@@ -1,0 +1,30 @@
+{
+  "target_house": "hh103",
+  "days": 30,
+  "seed": 2,
+  "metadata_vocab": "/root/autodl-tmp/smart_home_nightly_20260923/code/metadata/device_semantics/multi_hh101_106_minilm_l6_v2.npz",
+  "metadata_sensor_count": 119,
+  "cases": {
+    "single_hh103": {
+      "config": "/root/autodl-tmp/smart_home_nightly_20260923/strict_d30/configs/single_hh103.yml",
+      "train_csv": "single_hh103_d30_train.csv",
+      "val_csv": "single_hh103_d30_val.csv",
+      "test_csv": "single_hh103_d30_test.csv",
+      "output": "/root/autodl-tmp/smart_home_nightly_20260923/strict_d30/output/single_hh103"
+    },
+    "joint_all6_hh103": {
+      "config": "/root/autodl-tmp/smart_home_nightly_20260923/strict_d30/configs/joint_all6_hh103.yml",
+      "train_csv": "multi_all6_d30_train.csv",
+      "val_csv": "multi_all6_d30_val.csv",
+      "test_csv": "single_hh103_d30_test.csv",
+      "output": "/root/autodl-tmp/smart_home_nightly_20260923/strict_d30/output/joint_all6_hh103"
+    },
+    "loo_hh103_semantic": {
+      "config": "/root/autodl-tmp/smart_home_nightly_20260923/strict_d30/configs/loo_hh103_semantic.yml",
+      "train_csv": "multi_loo_hh103_d30_train.csv",
+      "val_csv": "multi_loo_hh103_d30_val.csv",
+      "test_csv": "single_hh103_d30_test.csv",
+      "output": "/root/autodl-tmp/smart_home_nightly_20260923/strict_d30/output/loo_hh103_semantic"
+    }
+  }
+}
