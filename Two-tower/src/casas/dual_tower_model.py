@@ -139,10 +139,10 @@ def _load_src_timemixer_class():
     if _SRC_TIMEMIXER_CLASS is not None:
         return _SRC_TIMEMIXER_CLASS
 
-    # 依次尝试：原布局（parents[3]/src，服务器 B/C）→ 本仓库自带（parents[2]/src）。
+    # 依次尝试：本仓库自带（parents[2]/src）→ 原布局（parents[3]/src）。仓库根目录的 src/ 是旧版本，不能优先。
     candidate_roots = [
-        Path(__file__).resolve().parents[3],
         Path(__file__).resolve().parents[2],
+        Path(__file__).resolve().parents[3],
     ]
     src_dir = None
     timemixer_path = None

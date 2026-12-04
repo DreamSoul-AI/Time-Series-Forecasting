@@ -933,7 +933,7 @@ $G_k\subset G$ 是落在第 $k$ 档的 query。注意：分档变量就是 Last 
 | 17 | `tests/test_queue.py` 引用了不存在的 `queue_after_b.py`；`tests/test_denoiser.py` 只匹配 `R[1-5]_*.yml`，S300 的配置不在测试范围里；`diag_blocks.py` 写死 1800 秒 | `tests/`、根目录 |
 | 18 | 原始读数里的 NaN 被替换成 0；算逐设备统计量时也这样替换 | `dataset.py` 421；`data_module.py` 153 |
 | 19 | 设备编号在 context 塔里被截到 127 以内；词表 119，现在不触发 | `dual_tower_model.py` 876 |
-| 20 | 在仓库内运行时加载的是仓库根目录的旧 `src/model/timemixer.py`，关闭内部归一化的开关不起作用，`tests/test_denoiser.py` 有 7 项失败；把同样的文件导出到仓库外运行则 15 项通过。尚未修复。在仓库内训练或评估前必须先处理 | `dual_tower_model.py` 的 `_load_src_timemixer_class`（先查 `parents[3]/src`） |
+| 20 | （已修复）提交 `2d68bc8` 在仓库内运行时会加载仓库根目录的旧 `src/model/timemixer.py`，关闭内部归一化的开关不起作用，`tests/test_denoiser.py` 有 7 项失败。2026-12-03 已修复：改为先查 `Two-tower/src`。修复后仓库内 `tests/test_denoiser.py` 15 项通过。原实验目录不受影响 | `dual_tower_model.py` 的 `_load_src_timemixer_class`（现在先查 `parents[2]/src`） |
 
 关于第 4、5 条的准确说法：query 的 token 不是完全不知道"多少秒之后"。日相位和周相位用的是绝对时间：30 分钟在日相位上对应约 0.13 弧度，在周相位上约 0.019 弧度。16 个随机频率的正弦特征没有除以 $\rho$，是唯一尺度固定的时距特征，但在 30 分钟处幅度只有约 0.005。其余的时距特征都除以了本次调用的最大值。准确的表述是：**"多少秒之后"没有一个幅度够大、尺度固定的特征，只能间接恢复。**
 

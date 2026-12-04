@@ -33,7 +33,7 @@
 | 四个模板 | `docs/templates/` |
 | 公式等价验证、预览页生成 | `scripts/check_linear_form.py`、`scripts/build_preview.py` |
 
-本套文档提交在分支 `smart-home-dual-tower`。它描述的代码在提交 `2d68bc8`，仓库内运行的已知问题见 [FORMULATION.md](FORMULATION.md) 第十四节（四）第 20 条。`preview/` 是生成物，不要提交。
+本套文档提交在分支 `smart-home-dual-tower`。它描述的代码在提交 `2d68bc8`，仓库内运行时加载 TimeMixer 的修复见 [FORMULATION.md](FORMULATION.md) 第十四节（四）第 20 条。`preview/` 是生成物，不要提交。
 
 下面的命令在 `Two-tower/` 目录里执行。
 
