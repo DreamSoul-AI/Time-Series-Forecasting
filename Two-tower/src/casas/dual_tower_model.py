@@ -2926,6 +2926,7 @@ class DualTowerModel(nn.Module):
         context_value: Optional[torch.Tensor] = None,
         anchor_time: Optional[torch.Tensor] = None,
         return_hidden: bool = False,
+        hidden_only: bool = False,
     ) -> torch.Tensor:
         """Bridge decoder experiments D1-D3 around the TimeMixer scale-0 decoder."""
         if self.cfg.context_backbone != 'timemixer_full':
@@ -3104,6 +3105,8 @@ class DualTowerModel(nn.Module):
                 anchor_time=anchor_time,
             )
             decoded_hidden = torch.einsum('bld,bnl->bnd', context_hidden, temporal_weight)
+            if hidden_only:
+                return decoded_hidden
             prediction = self.context_tower.scale0_projection(decoded_hidden)
             if self.query_tower_output_head is not None:
                 # F1o：query 表征加性进入输出，与检索读出同处归一化空间后一起 denorm。
@@ -3264,7 +3267,37 @@ class DualTowerModel(nn.Module):
                 "timemixer_predicted_steps")
         return outputs
 
-    def _forward_core(self, batch: dict) -> dict:
+    def encode_flow_condition(self, batch: dict):
+        """B's pre-readout history and Context-only normalization statistics.
+
+        Labels never enter the encoder. This entry point deliberately supports
+        only the B architecture, so another decoder cannot silently return a
+        prediction tensor in place of hidden features.
+        """
+        if (not self.cfg.sample_device_normalization
+                or self.cfg.timemixer_internal_normalization
+                or self.cfg.last_strategy != 'none'
+                or self.prediction_mode != 'query_decoder'
+                or self.query_decoder_mode != 'metadata_attention_hypernetwork'
+                or self.cfg.context_backbone != 'timemixer_full'
+                or self.query_tower_output_head is not None):
+            raise ValueError('Flow condition requires the un-gated B architecture')
+        from .sample_device_normalization import normalize_context
+        # Use a whitelist: inference cannot accidentally depend on target labels.
+        keys = ('context_sensor', 'context_value', 'context_time', 'context_mask',
+                'context_aux_mask', 'query_sensor', 'query_time', 'query_mask', 'anchor_time')
+        clean = {k: batch[k] for k in keys if k in batch}
+        for prefix in ('context', 'query'):
+            mask = clean[prefix + '_mask'].bool()
+            for suffix in ('sensor', 'time'):
+                key = prefix + '_' + suffix
+                clean[key] = clean[key].masked_fill(mask, 0)
+        normalized, stats = normalize_context(clean, self.cfg.num_sensors)
+        out = self._forward_core(normalized, return_query_hidden=True)
+        h = out['query_hidden'].masked_fill(clean['query_mask'].unsqueeze(-1), 0)
+        return h, stats
+
+    def _forward_core(self, batch: dict, return_query_hidden: bool = False) -> dict:
         """
         Args:
             batch: {
@@ -3452,7 +3485,10 @@ class DualTowerModel(nn.Module):
                 context_value=context_outputs.get('context_token_value', batch.get('context_value')),
                 anchor_time=anchor_time,
                 return_hidden=self.change_head is not None,
+                hidden_only=return_query_hidden,
             )
+            if return_query_hidden:
+                return {'query_hidden': prediction}
             extra = {}
             if self.change_head is not None:
                 prediction, decoded_hidden = prediction
