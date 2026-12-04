@@ -4,7 +4,7 @@
 |---|---|
 | 日期 | 2026-12-03 |
 | 起草 | AI 助手（Claude Code）对照代码起草，待负责人逐节核对；核对完成后改写本行 |
-| 对应代码 | 服务器 `/root/autodl-tmp/hh103_query_denoiser_20261101/`。这个目录不在 Git 里，没有提交号；迁入 Git 后在这里填提交号 |
+| 对应代码 | 仓库提交 `2d68bc8`（目录 `Two-tower/`），原样来自服务器 `/root/autodl-tmp/hh103_query_denoiser_20261101/` |
 | 对应配置 | `configs/R1_last_velocity.yml`（基准），其他臂只写差异，见第十一节 |
 | 适用范围 | 查询塔去噪器这条线（R1、R2、R5、S300）。B 和 last_residual 只写到能说明差异的程度 |
 
@@ -933,6 +933,7 @@ $G_k\subset G$ 是落在第 $k$ 档的 query。注意：分档变量就是 Last 
 | 17 | `tests/test_queue.py` 引用了不存在的 `queue_after_b.py`；`tests/test_denoiser.py` 只匹配 `R[1-5]_*.yml`，S300 的配置不在测试范围里；`diag_blocks.py` 写死 1800 秒 | `tests/`、根目录 |
 | 18 | 原始读数里的 NaN 被替换成 0；算逐设备统计量时也这样替换 | `dataset.py` 421；`data_module.py` 153 |
 | 19 | 设备编号在 context 塔里被截到 127 以内；词表 119，现在不触发 | `dual_tower_model.py` 876 |
+| 20 | 在仓库内运行时加载的是仓库根目录的旧 `src/model/timemixer.py`，关闭内部归一化的开关不起作用，`tests/test_denoiser.py` 有 7 项失败；把同样的文件导出到仓库外运行则 15 项通过。尚未修复。在仓库内训练或评估前必须先处理 | `dual_tower_model.py` 的 `_load_src_timemixer_class`（先查 `parents[3]/src`） |
 
 关于第 4、5 条的准确说法：query 的 token 不是完全不知道"多少秒之后"。日相位和周相位用的是绝对时间：30 分钟在日相位上对应约 0.13 弧度，在周相位上约 0.019 弧度。16 个随机频率的正弦特征没有除以 $\rho$，是唯一尺度固定的时距特征，但在 30 分钟处幅度只有约 0.005。其余的时距特征都除以了本次调用的最大值。准确的表述是：**"多少秒之后"没有一个幅度够大、尺度固定的特征，只能间接恢复。**
 

@@ -72,8 +72,9 @@ env -u HTTP_PROXY -u HTTPS_PROXY git -c http.version=HTTP/1.1 push
 
 截至 2026-12-03：
 
-- 正在用的代码在服务器的 `/root/autodl-tmp/hh103_query_denoiser_20261101/`，这个目录**不是** Git 仓库。
-- Git 工作区在 `/root/Smart-Home-Assistant-pushu`（远端 `DreamSoul-AI/Time-Series-Forecasting`，分支 `smart-home-dual-tower`），代码的最后一次提交是 2026-10-16，内容停在 10 月 11 日的快照（12-03 之后另有一次只加文档的提交）。
+- 实验是在服务器的 `/root/autodl-tmp/hh103_query_denoiser_20261101/` 里跑的，这个目录**不是** Git 仓库。里面的代码已原样提交为 `2d68bc8`。
+- Git 工作区在 `/root/Smart-Home-Assistant-pushu`（远端 `DreamSoul-AI/Time-Series-Forecasting`，公开仓库，分支 `smart-home-dual-tower`）。
+- 在仓库内运行有一个未修复的问题，见第 8 节。
 - 迁移完成前：不在非 Git 目录里做新的模型改动；不再新建按日期命名的代码目录；已有的按日期命名的目录只读。迁移步骤见 `docs/STATUS.md` 第六节。
 
 ## 8. 容易踩的坑
@@ -82,6 +83,7 @@ env -u HTTP_PROXY -u HTTPS_PROXY git -c http.version=HTTP/1.1 push
 - 锚点事件自己的读数既不在 context 里，也不是预测目标。
 - `nRMSE` 是"固定训练期 z 空间"里的 RMSE，没有再除以别的量。hh103 的 z 空间用的是 hh103 自己训练段的均值和标准差，所以现在的口径是"目标房屋训练期统计校准"，不是严格的零样本。
 - 配置里有不少键在去噪器这条线上不生效（见 `docs/FORMULATION.md` 第十四节）。改一个键之前，先确认代码真的读它。
+- 在仓库内运行前先看 `docs/FORMULATION.md` 第十四节（四）第 20 条：现在会加载错的 TimeMixer。
 - `train_denoiser.py` 不保存代码版本。在 `run_meta.json` 落地之前，每次运行手工把提交号写进实验卡。
 
 ## 9. 什么叫做完
