@@ -201,11 +201,11 @@ def evaluate(model, loader, dm, device, seed, export_path=None, num_samples=None
                     continue
                 condition = model.encode(batch)
                 if context_zero:
-                    condition = condition._replace(context_hidden=torch.zeros_like(condition.context_hidden))
+                    condition = model.without_context(condition)
                 loss, detail = model.loss(batch, condition=condition, generator=loss_rng)
                 outputs = model.sample(batch, condition=condition, generator=noise_rng,
                                        num_samples=num_samples, steps=steps)
-                last = query_last(batch, model.backbone.cfg.num_sensors)
+                last = query_last(batch, model.num_sensors)
                 valid, ids, y_raw, p_raw, last_raw = metrics.update(outputs, batch, last, loss, detail)
                 if writer:
                     positions = valid.nonzero().cpu().tolist()

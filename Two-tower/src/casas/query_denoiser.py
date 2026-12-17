@@ -105,11 +105,120 @@ def _expand(value, count):
     return value[:, None].expand(b, count, *value.shape[1:]).reshape(b * count, *value.shape[1:])
 
 
-def expand_condition(condition: DenoiserCondition, count: int) -> DenoiserCondition:
-    return DenoiserCondition(*[_expand(v, count) for v in condition])
+def expand_condition(condition, count: int):
+    return type(condition)(*[_expand(v, count) for v in condition])
 
 
-class QueryTowerDenoiser(nn.Module):
+class FlowDenoiser(nn.Module):
+    """Loss and sampler shared by every denoiser. Subclasses provide cfg, encode, x0 and denoise.
+
+    A condition is a NamedTuple of batch-first tensors that has at least
+    valid [B,N], mean [B,N], std [B,N] (fixed train-z units).
+    """
+
+    @staticmethod
+    def normalize_target(batch, condition):
+        valid = condition.valid
+        if not torch.equal(batch['mask_reg'].bool(), valid):
+            raise ValueError('Joint Flow training requires labels for every non-padding Query')
+        y = batch['target_reg'].squeeze(-1).masked_fill(~valid, 0)
+        require_finite('valid future labels', y)
+        y = ((y - condition.mean) / condition.std).masked_fill(~valid, 0)
+        require_finite('sample-normalized labels', y)
+        return y
+
+    def loss(self, batch, condition=None, generator=None, noise=None, time=None):
+        condition = self.encode(batch) if condition is None else condition
+        valid = condition.valid
+        if not valid.any():
+            return None, {'valid_queries': 0, 'max_abs_target': 0.0}
+        y = self.normalize_target(batch, condition)
+        if noise is None:
+            noise = torch.randn(y.shape, device=y.device, dtype=y.dtype, generator=generator)
+        if time is None:
+            if self.cfg.train_time_mode == 'zero':
+                time = torch.zeros(y.shape[0], device=y.device, dtype=y.dtype)
+            else:
+                time = torch.rand(y.shape[0], device=y.device, dtype=y.dtype, generator=generator)
+        if noise.shape != y.shape or time.shape != y.shape[:1]:
+            raise ValueError('Noise/time shape mismatch')
+        if not ((time >= 0) & (time < 1)).all():
+            raise ValueError('Training flow time must lie in [0,1)')
+        x0 = self.x0(condition, noise.masked_fill(~valid, 0))
+        x = ((1 - time[:, None]) * x0 + time[:, None] * y).masked_fill(~valid, 0)
+        out = self.denoise(x, time, condition)
+        target = (y - x0) if self.cfg.param == 'velocity' else y
+        error = out[valid] - target[valid]
+        if self.cfg.loss_space == 'fixed_train_z':
+            error = error * condition.std[valid].detach()
+        loss = error.square().mean()
+        require_finite('denoiser loss', loss)
+        return loss, {'valid_queries': int(valid.sum()),
+                      'max_abs_target': float(y[valid].detach().abs().max())}
+
+    @torch.no_grad()
+    def sample(self, batch, condition=None, generator=None, num_samples=None,
+               steps=None, initial_noise=None):
+        if self.training:
+            raise RuntimeError('Call eval() before sampling; stochastic backbone dropout must be off')
+        condition = self.encode(batch) if condition is None else condition
+        valid = condition.valid
+        b, n = valid.shape
+        samples = self.cfg.num_samples if num_samples is None else num_samples
+        steps = self.cfg.sampling_steps if steps is None else steps
+        if samples < 1 or steps < 1:
+            raise ValueError('Positive sample count and integration steps required')
+        if initial_noise is None:
+            initial_noise = torch.randn((b, samples, n), device=valid.device,
+                                        dtype=condition.std.dtype, generator=generator)
+        if initial_noise.shape != (b, samples, n):
+            raise ValueError('Initial noise must have shape [B,S,N]')
+        snap_steps = {t: int(round(t * steps)) for t in self.cfg.intermediate_t}
+        snap_steps = {t: k for t, k in snap_steps.items() if 0 < k < steps}
+        snapshots = {t: [] for t in snap_steps}
+        chunks = []
+        for start in range(0, samples, self.cfg.sample_chunk_size):
+            count = min(self.cfg.sample_chunk_size, samples - start)
+            c = expand_condition(condition, count)
+            x = self.x0(c, initial_noise[:, start:start + count].reshape(b * count, n))
+            for k in range(steps):
+                t = x.new_full((b * count,), k / steps)
+                out = self.denoise(x, t, c)
+                if self.cfg.param == 'velocity':
+                    x = x + out / steps
+                else:
+                    x = x + (out - x) / (steps - k)
+                x = x.masked_fill(~c.valid, 0)
+                for tt, ks in snap_steps.items():
+                    if k + 1 == ks:
+                        snapshots[tt].append(x.reshape(b, count, n))
+            chunks.append(x.reshape(b, count, n))
+        normalized = torch.cat(chunks, dim=1)
+        require_finite('sampled future', normalized)
+
+        def restore(z):
+            r = z * condition.std[:, None, :] + condition.mean[:, None, :]
+            return r.masked_fill(~valid[:, None, :], 0)
+
+        restored = restore(normalized)
+        require_finite('restored future', restored)
+        pred_mean = restored.mean(dim=1)
+        pred_median = restored.median(dim=1).values if samples % 2 else restored.quantile(0.5, dim=1)
+        prediction = pred_mean if self.cfg.aggregate == 'mean' else pred_median
+        intermediate = {f'{t:.2f}': restore(torch.cat(v, dim=1)).mean(dim=1).unsqueeze(-1)
+                        for t, v in snapshots.items()}
+        return {'samples': restored, 'prediction': prediction.unsqueeze(-1),
+                'prediction_mean': pred_mean.unsqueeze(-1), 'prediction_median': pred_median.unsqueeze(-1),
+                'intermediate': intermediate, 'sample_normalized_samples': normalized}
+
+    def forward(self, batch):
+        if self.training:
+            loss, details = self.loss(batch)
+            return {'loss': loss, **details}
+        return self.sample(batch)
+
+
+class QueryTowerDenoiser(FlowDenoiser):
     def __init__(self, backbone, cfg: DenoiserConfig):
         super().__init__()
         bcfg = backbone.cfg
@@ -124,6 +233,7 @@ class QueryTowerDenoiser(nn.Module):
             raise ValueError('Query-tower denoiser requires the un-gated B architecture')
         self.backbone = backbone
         self.cfg = cfg
+        self.num_sensors = bcfg.num_sensors
         d = bcfg.d_model
         self.value_proj = nn.Linear(1, d)
         nn.init.normal_(self.value_proj.weight, std=0.01)
@@ -197,6 +307,11 @@ class QueryTowerDenoiser(nn.Module):
             base_prediction=ctx.get('timemixer_predicted_steps'),
             query_emb=query_emb, valid=valid, mean=mean, std=std, last=last_c, has_history=has)
 
+    @staticmethod
+    def without_context(condition: DenoiserCondition) -> DenoiserCondition:
+        """Diagnostic: the context tower output is replaced by zeros."""
+        return condition._replace(context_hidden=torch.zeros_like(condition.context_hidden))
+
     # ----------------------------------------------------------------- network
     def time_embedding(self, time):
         angles = time[:, None] * 1000 * self.frequencies[None, :]
@@ -240,104 +355,3 @@ class QueryTowerDenoiser(nn.Module):
         else:
             start = noise
         return start.masked_fill(~condition.valid, 0)
-
-    @staticmethod
-    def normalize_target(batch, condition: DenoiserCondition):
-        valid = condition.valid
-        if not torch.equal(batch['mask_reg'].bool(), valid):
-            raise ValueError('Joint Flow training requires labels for every non-padding Query')
-        y = batch['target_reg'].squeeze(-1).masked_fill(~valid, 0)
-        require_finite('valid future labels', y)
-        y = ((y - condition.mean) / condition.std).masked_fill(~valid, 0)
-        require_finite('sample-normalized labels', y)
-        return y
-
-    def loss(self, batch, condition=None, generator=None, noise=None, time=None):
-        condition = self.encode(batch) if condition is None else condition
-        valid = condition.valid
-        if not valid.any():
-            return None, {'valid_queries': 0, 'max_abs_target': 0.0}
-        y = self.normalize_target(batch, condition)
-        if noise is None:
-            noise = torch.randn(y.shape, device=y.device, dtype=y.dtype, generator=generator)
-        if time is None:
-            if self.cfg.train_time_mode == 'zero':
-                time = torch.zeros(y.shape[0], device=y.device, dtype=y.dtype)
-            else:
-                time = torch.rand(y.shape[0], device=y.device, dtype=y.dtype, generator=generator)
-        if noise.shape != y.shape or time.shape != y.shape[:1]:
-            raise ValueError('Noise/time shape mismatch')
-        if not ((time >= 0) & (time < 1)).all():
-            raise ValueError('Training flow time must lie in [0,1)')
-        x0 = self.x0(condition, noise.masked_fill(~valid, 0))
-        x = ((1 - time[:, None]) * x0 + time[:, None] * y).masked_fill(~valid, 0)
-        out = self.denoise(x, time, condition)
-        target = (y - x0) if self.cfg.param == 'velocity' else y
-        error = out[valid] - target[valid]
-        if self.cfg.loss_space == 'fixed_train_z':
-            error = error * condition.std[valid].detach()
-        loss = error.square().mean()
-        require_finite('denoiser loss', loss)
-        return loss, {'valid_queries': int(valid.sum()),
-                      'max_abs_target': float(y[valid].detach().abs().max())}
-
-    @torch.no_grad()
-    def sample(self, batch, condition=None, generator=None, num_samples=None,
-               steps=None, initial_noise=None):
-        if self.training:
-            raise RuntimeError('Call eval() before sampling; stochastic backbone dropout must be off')
-        condition = self.encode(batch) if condition is None else condition
-        valid = condition.valid
-        b, n = valid.shape
-        samples = self.cfg.num_samples if num_samples is None else num_samples
-        steps = self.cfg.sampling_steps if steps is None else steps
-        if samples < 1 or steps < 1:
-            raise ValueError('Positive sample count and integration steps required')
-        if initial_noise is None:
-            initial_noise = torch.randn((b, samples, n), device=valid.device,
-                                        dtype=condition.context_hidden.dtype, generator=generator)
-        if initial_noise.shape != (b, samples, n):
-            raise ValueError('Initial noise must have shape [B,S,N]')
-        snap_steps = {t: int(round(t * steps)) for t in self.cfg.intermediate_t}
-        snap_steps = {t: k for t, k in snap_steps.items() if 0 < k < steps}
-        snapshots = {t: [] for t in snap_steps}
-        chunks = []
-        for start in range(0, samples, self.cfg.sample_chunk_size):
-            count = min(self.cfg.sample_chunk_size, samples - start)
-            c = expand_condition(condition, count)
-            x = self.x0(c, initial_noise[:, start:start + count].reshape(b * count, n))
-            for k in range(steps):
-                t = x.new_full((b * count,), k / steps)
-                out = self.denoise(x, t, c)
-                if self.cfg.param == 'velocity':
-                    x = x + out / steps
-                else:
-                    x = x + (out - x) / (steps - k)
-                x = x.masked_fill(~c.valid, 0)
-                for tt, ks in snap_steps.items():
-                    if k + 1 == ks:
-                        snapshots[tt].append(x.reshape(b, count, n))
-            chunks.append(x.reshape(b, count, n))
-        normalized = torch.cat(chunks, dim=1)
-        require_finite('sampled future', normalized)
-
-        def restore(z):
-            r = z * condition.std[:, None, :] + condition.mean[:, None, :]
-            return r.masked_fill(~valid[:, None, :], 0)
-
-        restored = restore(normalized)
-        require_finite('restored future', restored)
-        pred_mean = restored.mean(dim=1)
-        pred_median = restored.median(dim=1).values if samples % 2 else restored.quantile(0.5, dim=1)
-        prediction = pred_mean if self.cfg.aggregate == 'mean' else pred_median
-        intermediate = {f'{t:.2f}': restore(torch.cat(v, dim=1)).mean(dim=1).unsqueeze(-1)
-                        for t, v in snapshots.items()}
-        return {'samples': restored, 'prediction': prediction.unsqueeze(-1),
-                'prediction_mean': pred_mean.unsqueeze(-1), 'prediction_median': pred_median.unsqueeze(-1),
-                'intermediate': intermediate, 'sample_normalized_samples': normalized}
-
-    def forward(self, batch):
-        if self.training:
-            loss, details = self.loss(batch)
-            return {'loss': loss, **details}
-        return self.sample(batch)
