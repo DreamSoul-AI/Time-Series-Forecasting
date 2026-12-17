@@ -4,8 +4,10 @@ Input and restored output units are the existing fixed training-period device z-
 No labels, future readings, other samples, or unselected history enter the statistics.
 Population variance; fewer than 2 observations -> identity; zero variance -> center
 only. Positive standard deviations have a numerical floor of 1e-5 (in input units).
+With an explicit std_floor, every device with at least 2 observations (zero variance
+included) uses max(std, std_floor) instead.
 """
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 import torch
 
 
@@ -15,7 +17,7 @@ class DeviceStats(NamedTuple):
     count: torch.Tensor
 
 
-def normalize_context(batch: dict, num_sensors: int):
+def normalize_context(batch: dict, num_sensors: int, std_floor: Optional[float] = None):
     values = batch['context_value']
     if values.ndim != 3 or values.shape[-1] != 1:
         raise ValueError('Expected context_value [B,L,1]')
@@ -37,8 +39,9 @@ def normalize_context(batch: dict, num_sensors: int):
         observed_std = var.sqrt()
         reliable = count >= 2
         mean = torch.where(reliable, observed_mean, torch.zeros_like(observed_mean))
-        std = torch.where(reliable & (observed_std > 0),
-                          observed_std.clamp_min(1e-5), torch.ones_like(observed_std))
+        scaled = reliable & (observed_std > 0) if std_floor is None else reliable
+        std = torch.where(scaled, observed_std.clamp_min(1e-5 if std_floor is None else std_floor),
+                          torch.ones_like(observed_std))
         stats = DeviceStats(mean.to(values.dtype), std.to(values.dtype), count)
     mu = stats.mean.gather(1, safe_ids).unsqueeze(-1)
     sigma = stats.std.gather(1, safe_ids).unsqueeze(-1)

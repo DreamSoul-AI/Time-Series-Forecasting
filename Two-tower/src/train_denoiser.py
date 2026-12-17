@@ -1,4 +1,8 @@
-"""From-scratch B whose query tower is the Flow Matching denoiser. No training without --train.
+"""Trains one denoiser from scratch. No training without --train.
+
+The config section selects the model:
+  denoiser  B whose query tower is the Flow Matching denoiser (casas/query_denoiser.py)
+  joint     one sequence of context and query events (casas/joint_denoiser.py)
 
 Mirrors train_flow.py: same data module, B checks, optimizer, checkpoint selection
 (validation fixed train-z sample-mean nRMSE), exports and metric units. Differences:
@@ -8,8 +12,9 @@ Mirrors train_flow.py: same data module, B checks, optimizer, checkpoint selecti
     context-zero diagnostic (context_hidden <- 0 at inference)
 """
 import argparse
+from contextlib import contextmanager, nullcontext
 import csv
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import datetime
 import gzip
 import json
@@ -21,6 +26,7 @@ import torch
 
 import train
 from casas.flow_matching import require_finite
+from casas.joint_denoiser import JointConfig, JointDenoiser
 from casas.last_prediction import query_last
 from casas.query_denoiser import DenoiserConfig, QueryTowerDenoiser
 
@@ -36,7 +42,38 @@ def move(batch, device):
     return {k: v.to(device) if torch.is_tensor(v) else v for k, v in batch.items()}
 
 
+def model_section(cfg):
+    present = [key for key in ('denoiser', 'joint') if key in cfg]
+    if len(present) != 1:
+        raise ValueError('Config needs exactly one of the sections `denoiser` and `joint`')
+    return present[0]
+
+
+def validate_joint_config(cfg):
+    """Same data protocol as B; the two-tower model keys of the base config are not used."""
+    d, q, t = cfg['dataset'], cfg['query_config'], cfg['train']
+    if not (d['normalize_values'] and d['value_normalization'] == 'per_device'):
+        raise ValueError('Experiment requires fixed per-device training-period normalization')
+    if d['dataset_mode'] != 'event_query' or q['query_mode'] != 'first':
+        raise ValueError('Preserve B event_query first ordering')
+    if cfg['checkpoint'].get('resume') or cfg.get('init_checkpoint'):
+        raise ValueError('This experiment trains from scratch; no resume/warm-start')
+    stats_files = d.get('normalization_stats_csv')
+    if not stats_files or d['test_csv'] in stats_files or d['val_csv'] in stats_files:
+        raise ValueError('Calibration must use explicit training-period files only')
+    if t.get('warmup_steps') and str(cfg['scheduler'].get('name')).lower() != 'none':
+        raise ValueError('warmup_steps needs scheduler none')
+    JointConfig(**cfg['joint'])
+
+
 def validate_config(cfg):
+    if 'flow' in cfg:
+        raise ValueError('Remove the external-head `flow` section; this experiment uses `denoiser`')
+    stride = cfg.get('window_stride', {})
+    if set(stride) - {'train', 'val'} or any(not isinstance(k, int) or k < 1 for k in stride.values()):
+        raise ValueError('window_stride takes positive integers for train and val; test is never thinned')
+    if model_section(cfg) == 'joint':
+        return validate_joint_config(cfg)
     m, d, q = cfg['model'], cfg['dataset'], cfg['query_config']
     if not (m['sample_device_normalization'] and not m['timemixer_internal_normalization']
             and d['normalize_values'] and d['value_normalization'] == 'per_device'):
@@ -60,19 +97,81 @@ def validate_config(cfg):
     stats_files = d.get('normalization_stats_csv')
     if not stats_files or d['test_csv'] in stats_files or d['val_csv'] in stats_files:
         raise ValueError('Calibration must use explicit training-period files only')
-    if 'flow' in cfg:
-        raise ValueError('Remove the external-head `flow` section; this experiment uses `denoiser`')
     DenoiserConfig(**cfg['denoiser'])
 
 
+def create_data(cfg):
+    """Data module with every window_stride-th train/val window. The test split is never thinned."""
+    dm = train.create_data_module(cfg)
+    dm.setup()
+    for split, stride in cfg.get('window_stride', {}).items():
+        dataset = getattr(dm, split + '_dataset')
+        dataset.anchor_indices = dataset.anchor_indices[::stride]
+    return dm
+
+
 def build_model(cfg, dm, device):
-    cfg['model'].update(num_sensors=len(dm.sensor_vocab), semantic_device_names=[
-        name for name, index in sorted(dm.sensor_vocab.items(), key=lambda item: item[1])])
+    names = [name for name, index in sorted(dm.sensor_vocab.items(), key=lambda item: item[1])]
+    if model_section(cfg) == 'joint':
+        # Keep only the keys this model reads, so the saved config is the effective one.
+        keys = ('device_embedding_mode', 'semantic_device_embedding_path')
+        cfg['model'] = {k: cfg['model'][k] for k in keys}
+        cfg['model'].update(num_sensors=len(names), semantic_device_names=names)
+        return JointDenoiser(JointConfig(**cfg['joint']), **cfg['model']).to(device)
+    cfg['model'].update(num_sensors=len(names), semantic_device_names=names)
     backbone = train.create_model(cfg, device)
     return QueryTowerDenoiser(backbone, DenoiserConfig(**cfg['denoiser'])).to(device)
 
 
-def train_epoch(model, loader, optimizer, device, epoch, grad_clip=1., log_interval=10):
+def create_optimizer(model, cfg):
+    kinds = {'Adam': torch.optim.Adam, 'AdamW': torch.optim.AdamW}
+    return kinds[cfg['name']](model.parameters(), lr=cfg['lr'], weight_decay=cfg['weight_decay'])
+
+
+class Warmup:
+    """Linear learning-rate warmup over the first optimizer steps."""
+    def __init__(self, optimizer, steps):
+        self.optimizer, self.steps, self.done = optimizer, steps, 0
+        self.base = [group['lr'] for group in optimizer.param_groups]
+
+    def step(self):
+        if self.done < self.steps:
+            self.done += 1
+            for group, lr in zip(self.optimizer.param_groups, self.base):
+                group['lr'] = lr * self.done / self.steps
+
+
+class WeightAverage:
+    """Exponential moving average of the weights, used for validation and checkpoints."""
+    def __init__(self, model, decay):
+        self.decay, self.steps = decay, 0
+        self.shadow = {name: p.detach().clone() for name, p in model.named_parameters()}
+
+    @torch.no_grad()
+    def update(self, model):
+        self.steps += 1
+        decay = min(self.decay, (1 + self.steps) / (10 + self.steps))
+        for name, p in model.named_parameters():
+            self.shadow[name].lerp_(p, 1 - decay)
+
+    @contextmanager
+    def applied(self, model):
+        live = {name: p.detach().clone() for name, p in model.named_parameters()}
+        try:
+            self._load(model, self.shadow)
+            yield
+        finally:
+            self._load(model, live)
+
+    @staticmethod
+    @torch.no_grad()
+    def _load(model, weights):
+        for name, p in model.named_parameters():
+            p.copy_(weights[name])
+
+
+def train_epoch(model, loader, optimizer, device, epoch, grad_clip=1., log_interval=10,
+                warmup=None, average=None):
     model.train()
     total = 0.
     count = steps = skipped = 0
@@ -87,7 +186,11 @@ def train_epoch(model, loader, optimizer, device, epoch, grad_clip=1., log_inter
         loss, detail = model.loss(batch)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip, error_if_nonfinite=True)
+        if warmup is not None:
+            warmup.step()
         optimizer.step()
+        if average is not None:
+            average.update(model)
         n = detail['valid_queries']
         total += float(loss.detach()) * n
         count += n
@@ -242,19 +345,14 @@ def preflight(model, dm, device):
     loss, detail = model.loss(batch)
     loss.backward()
     grad_groups = {}
-    prefixes = ['value_proj.', 'time_mlp.', 'backbone.context_tower.', 'backbone.query_tower.', 'backbone.metadata_']
-    if model.direct_head is not None:
-        prefixes.append('direct_head.')
-    for prefix in prefixes:
+    for prefix, must_be_nonzero in model.preflight_groups().items():
         grads = [p.grad for n, p in model.named_parameters() if n.startswith(prefix) and p.grad is not None]
         if not grads:
             raise RuntimeError(f'No gradient in {prefix}')
         for g in grads:
             require_finite(prefix + ' gradient', g)
         grad_groups[prefix] = sum(float(g.abs().sum()) for g in grads)
-        # B zero-initialises metadata_hyper_linear and we zero-initialise the direct
-        # head, so the query tower only receives gradient after their first update.
-        if grad_groups[prefix] == 0 and prefix in ('direct_head.', 'backbone.metadata_'):
+        if grad_groups[prefix] == 0 and must_be_nonzero:
             raise RuntimeError(f'Zero gradient in {prefix}')
     model.zero_grad(set_to_none=True)
     model.eval()
@@ -275,7 +373,8 @@ def preflight(model, dm, device):
     return dict(status='preflight_passed_no_optimizer_step', loss=float(loss.detach()), **detail,
                 denoiser=asdict(model.cfg), device=str(device),
                 parameters=sum(p.numel() for p in model.parameters()),
-                backbone_parameters=sum(p.numel() for p in model.backbone.parameters()),
+                batch_shape=dict(windows=batch['query_mask'].shape[0], context=batch['context_mask'].shape[1],
+                                 query=batch['query_mask'].shape[1]),
                 gradient_l1=grad_groups, prediction_shape=list(out['prediction'].shape),
                 sampling=timings, total_seconds=time.monotonic() - started,
                 peak_cuda_memory_bytes=torch.cuda.max_memory_allocated(device) if device.type == 'cuda' else None,
@@ -296,20 +395,23 @@ def main():
     device = train.resolve_training_device(cfg['train'])
     train.set_random_seed(cfg['control']['seed'])
     torch.set_num_threads(2)
-    dm = train.create_data_module(cfg)
-    dm.setup()
+    dm = create_data(cfg)
     model = build_model(cfg, dm, device)
     val_budget = dict(num_samples=model.cfg.val_num_samples, steps=model.cfg.val_sampling_steps,
                       batch_stride=model.cfg.val_batch_stride)
     if not args.train and not args.evaluate:
         print(json.dumps(preflight(model, dm, device), indent=2), flush=True)
+        if not dm.cfg.pad_context_to_max:
+            # Worst case for time and memory: the same windows padded to the maximum length.
+            dm.cfg = replace(dm.cfg, pad_context_to_max=True)
+            print(json.dumps(preflight(model, dm, device), indent=2), flush=True)
         return
     if args.evaluate:
         if not args.output:
             parser.error('--evaluate requires a new --output directory')
         checkpoint = torch.load(args.evaluate, map_location=device, weights_only=False)
         saved_cfg = checkpoint['config']
-        for key in ('model', 'dataset', 'query_config', 'denoiser'):
+        for key in ('model', 'dataset', 'query_config', model_section(cfg)):
             if cfg[key] != saved_cfg[key]:
                 raise ValueError(f'Checkpoint/config mismatch in {key}')
         model.load_state_dict(checkpoint['model_state_dict'], strict=True)
@@ -331,9 +433,12 @@ def main():
               'internal_normalization': False, 'sample_device_normalization': True,
               'training_loss_units': model.cfg.loss_space,
               'flow_state_units': 'per_sample_per_device', 'point_metric_units': 'fixed_train_z'})
-    optimizer = torch.optim.Adam(model.parameters(), lr=cfg['optimizer']['lr'],
-                                 weight_decay=cfg['optimizer']['weight_decay'])
+    optimizer = create_optimizer(model, cfg['optimizer'])
     scheduler = train.create_scheduler(optimizer, cfg['scheduler'])
+    warmup_steps, ema_decay = cfg['train'].get('warmup_steps', 0), cfg['train'].get('ema_decay', 0)
+    warmup = Warmup(optimizer, warmup_steps) if warmup_steps else None
+    average = WeightAverage(model, ema_decay) if ema_decay else None
+    max_seconds = 3600 * cfg['train'].get('max_hours', math.inf)  # training + validation, not the final export
     loaders = {s: getattr(dm, s + '_dataloader')() for s in ('train', 'val', 'test')}
     history = []
     best = math.inf
@@ -343,29 +448,35 @@ def main():
     save_json(output / 'progress.json', dict(status='training', epoch=0))
     try:
         for epoch in range(1, cfg['train']['epochs'] + 1):
+            epoch_started = time.monotonic()
             tr = train_epoch(model, loaders['train'], optimizer, device, epoch,
-                             cfg['train']['grad_clip'], cfg['train']['log_interval'])
-            va = evaluate(model, loaders['val'], dm, device, model.cfg.evaluation_seed, **val_budget)
-            row = dict(epoch=epoch, lr=optimizer.param_groups[0]['lr'], train=tr, val=va)
-            history.append(row)
-            save_json(output / 'training_history.json', {'epochs': history})
-            print('EPOCH_RESULT', json.dumps(row), flush=True)
-            value = va['selection_value']
-            if not math.isfinite(value):
-                raise FloatingPointError('Nonfinite checkpoint selection metric')
-            if value < best:
-                best, best_epoch, bad = value, epoch, 0
-                tmp = output / 'checkpoints/best_model.tmp'
-                torch.save(dict(epoch=epoch, model_state_dict=model.state_dict(), config=cfg,
-                                selection_metric=va['selection_metric'], selection_value=value), tmp)
-                tmp.replace(output / 'checkpoints/best_model.pt')
-            else:
-                bad += 1
+                             cfg['train']['grad_clip'], cfg['train']['log_interval'], warmup, average)
+            with nullcontext() if average is None else average.applied(model):
+                va = evaluate(model, loaders['val'], dm, device, model.cfg.evaluation_seed, **val_budget)
+                row = dict(epoch=epoch, lr=optimizer.param_groups[0]['lr'], train=tr, val=va)
+                history.append(row)
+                save_json(output / 'training_history.json', {'epochs': history})
+                print('EPOCH_RESULT', json.dumps(row), flush=True)
+                value = va['selection_value']
+                if not math.isfinite(value):
+                    raise FloatingPointError('Nonfinite checkpoint selection metric')
+                if value < best:
+                    best, best_epoch, bad = value, epoch, 0
+                    tmp = output / 'checkpoints/best_model.tmp'
+                    torch.save(dict(epoch=epoch, model_state_dict=model.state_dict(), config=cfg,
+                                    selection_metric=va['selection_metric'], selection_value=value), tmp)
+                    tmp.replace(output / 'checkpoints/best_model.pt')
+                else:
+                    bad += 1
             if scheduler is not None:
                 scheduler.step()
             save_json(output / 'progress.json', dict(status='training', epoch=epoch,
                       best_epoch=best_epoch, epochs_since_best=bad, best_selection_value=best))
             if cfg['train']['early_stop'] and bad >= cfg['train']['patience']:
+                break
+            now = time.monotonic()
+            if now - start + (now - epoch_started) > max_seconds:
+                print(f'TIME_BUDGET_REACHED after epoch {epoch}', flush=True)
                 break
         checkpoint = torch.load(output / 'checkpoints/best_model.pt', map_location=device, weights_only=False)
         model.load_state_dict(checkpoint['model_state_dict'])

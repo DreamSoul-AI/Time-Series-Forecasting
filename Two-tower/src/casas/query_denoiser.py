@@ -307,6 +307,16 @@ class QueryTowerDenoiser(FlowDenoiser):
             base_prediction=ctx.get('timemixer_predicted_steps'),
             query_emb=query_emb, valid=valid, mean=mean, std=std, last=last_c, has_history=has)
 
+    def preflight_groups(self):
+        """Parameter prefix -> must its gradient be non-zero before the first update?"""
+        # B zero-initialises metadata_hyper_linear and we zero-initialise the direct
+        # head, so the query tower only receives gradient after their first update.
+        groups = {'value_proj.': False, 'time_mlp.': False, 'backbone.context_tower.': False,
+                  'backbone.query_tower.': False, 'backbone.metadata_': True}
+        if self.direct_head is not None:
+            groups['direct_head.'] = True
+        return groups
+
     @staticmethod
     def without_context(condition: DenoiserCondition) -> DenoiserCondition:
         """Diagnostic: the context tower output is replaced by zeros."""

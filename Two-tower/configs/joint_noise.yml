@@ -1,0 +1,34 @@
+# 单序列去噪器，导师 12 月组会要的版本。只写与 B_reference.yml 的差异。
+# 公式：experiments/joint_denoiser_20261216/CHANGE_PROPOSAL.md 第三节
+base: B_reference.yml
+experiment_note: Single-sequence flow-matching denoiser, Gaussian start, small-data validation.
+checkpoint:
+  dir: /root/autodl-tmp/runs/joint_denoiser_20261216/joint_noise
+dataset:
+  pad_context_to_max: false   # 没有绑定长度的参数，按 batch 内最长的窗口补齐即可
+window_stride:                # 每 k 个窗口取 1 个；测试集不抽
+  train: 20
+  val: 10
+optimizer:
+  name: AdamW
+  lr: 3.0e-4
+  weight_decay: 0.01
+scheduler:
+  name: none
+train:
+  epochs: 40
+  patience: 10
+  warmup_steps: 500
+  ema_decay: 0.999
+  max_hours: 2.0
+joint:
+  objective: flow
+  target_center: mean
+  d_model: 128
+  layers: 4
+  heads: 4
+  std_floor: 0.1
+  sampling_steps: 10
+  num_samples: 50
+  val_sampling_steps: 10
+  val_num_samples: 10

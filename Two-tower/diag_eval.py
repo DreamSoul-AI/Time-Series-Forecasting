@@ -47,11 +47,10 @@ def main():
     device = train.resolve_training_device(cfg['train'])
     train.set_random_seed(cfg['control']['seed'])
     torch.set_num_threads(2)
-    dm = train.create_data_module(cfg)
-    dm.setup()
+    dm = td.create_data(cfg)
     model = td.build_model(cfg, dm, device)
     checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=False)
-    for key in ('model', 'dataset', 'query_config', 'denoiser'):
+    for key in ('model', 'dataset', 'query_config', td.model_section(cfg)):
         if cfg[key] != checkpoint['config'][key]:
             raise ValueError(f'Checkpoint/config mismatch in {key}')
     model.load_state_dict(checkpoint['model_state_dict'], strict=True)

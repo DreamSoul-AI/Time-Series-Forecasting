@@ -35,10 +35,25 @@ from prediction_comparison import save_prediction_artifacts
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
+def merge_config(base: dict, override: dict) -> dict:
+    """把 override 逐层盖到 base 上；字典合并，其余类型整体替换。"""
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = merge_config(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
 def load_config(config_path: str) -> dict:
-    """加载 YAML 配置文件"""
+    """加载 YAML 配置文件。带 `base: <同目录文件名>` 的配置只写差异，先加载 base 再覆盖。"""
     with open(config_path, 'r', encoding='utf-8') as f:
-        return yaml.safe_load(f)
+        cfg = yaml.safe_load(f)
+    base = cfg.pop('base', None)
+    if base is None:
+        return cfg
+    return merge_config(load_config(Path(config_path).parent / base), cfg)
 
 
 def parse_args():

@@ -6,7 +6,7 @@
 | 起草 | AI 助手（Claude Code）对照代码起草，待负责人逐节核对；核对完成后改写本行 |
 | 对应代码 | 仓库提交 `2d68bc8`（目录 `Two-tower/`），原样来自服务器 `/root/autodl-tmp/hh103_query_denoiser_20261101/` |
 | 对应配置 | `configs/R1_last_velocity.yml`（基准），其他臂只写差异，见第十一节 |
-| 适用范围 | 查询塔去噪器这条线（R1、R2、R5、S300）。B 和 last_residual 只写到能说明差异的程度 |
+| 适用范围 | 查询塔去噪器这条线（R1、R2、R5、S300）。B 和 last_residual 只写到能说明差异的程度。2026-12-16 起的单序列去噪器写在第十八节 |
 
 **要点。** 模型是双塔 TimeMixer 加 MAHV 读出，外面包一层查询塔去噪器：context 塔把过去 6 小时的事件编成 $H$，查询塔从加噪的状态出发、经两次检索注入和一次读出给出每个未来事件的读数。基准臂 `R1_last_velocity` 以 Last 值加噪声为起点。没有做的和没有核对的事列在第十四节（五）和修订记录。
 
@@ -214,7 +214,8 @@ $$
 1. **对"正常"设备，模型的输入和目标与固定统计量无关。** 当 $n_{b,d}\ge 2$ 且 $\hat\sigma_{b,d}>0$ 时，$\tilde v=(v-\text{窗口内均值})/\text{窗口内标准差}$，$\bar m_d,\bar s_d$ 被消掉（不计 $10^{-5}$ 的下限）。固定统计量只在三处起作用：窗口内事件不足 2 条或方差为 0 的设备；损失的权重（第十一节）；指标的单位（第十三节）。
 2. **同一个窗口里，不同 query 的数值可能在不同的坐标里。** 事件不足 2 条的设备保留 Z 坐标值；方差为 0 的设备只做了中心化；其他设备做了完整标准化。模型没有收到"这个 query 属于哪种情形"的标志，$h_n$ 只表示"至少有 1 条"。
 3. **窗口内不少于 2 条事件、读数恒定的设备，$\tilde v$ 全是 0。** 它的水平只存在于 $\mu$ 里，在输出端加回。0 也是补齐位的数值。只有 1 条事件的设备不在此列，它保留 Z 坐标值（上面第一种情形）。
-4. **$\lvert\tilde y\rvert$ 没有上界。** Context 里几乎不变的设备，$\sigma$ 可以小到 $10^{-5}$，之后读数一变，$\tilde y$ 就很大。代码不裁剪，只把每个 epoch 的最大值记进日志（`max_abs_sample_normalized_target`）。
+4. **模型看不到当前水平相对平时是高还是低。** $\mu_{b,d}$ 和 $\sigma_{b,d}$ 只用来还原，没有作为输入交给网络。把一个窗口里所有读数 $z$ 换成 $az+c$（$a\gt 0$），只要每个设备都属于第三种情形，预测就精确地变成 $a\hat y+c$。所以凡是"向设备平时的水平回归"的规律，例如第十三节（三）的均值收缩基线 $(1-\beta_{\text{shr}})z_{l^*(n)}$，这个模型表示不了。数值验证（2026-12-16，随机扰动过的小模型）：R1、R2、R5 和第十八节的两个臂，$\lvert f(3z+5)-(3f(z)+5)\rvert$ 的最大值都不超过 $4\times10^{-6}$。
+5. **$\lvert\tilde y\rvert$ 没有上界。** Context 里几乎不变的设备，$\sigma$ 可以小到 $10^{-5}$，之后读数一变，$\tilde y$ 就很大。代码不裁剪，只把每个 epoch 的最大值记进日志（`max_abs_sample_normalized_target`）。
 
 ## 六、Last 值与历史标志
 
@@ -689,7 +690,7 @@ $$
 
 验证办法（未做）：取训练好的 R1，固定窗口，令 $x=\ell+\delta$，画 $f_\theta(x,0;c)$ 对 $\delta$ 的曲线，看斜率离 $-1$ 有多远。
 
-对 x1 和 R5：目标 $\tilde y$ 本身没有上界（第五节（三）第 4 条），有界的输出头够不到那些很大的目标值。这一点的实际影响没有量过。
+对 x1 和 R5：目标 $\tilde y$ 本身没有上界（第五节（三）第 5 条），有界的输出头够不到那些很大的目标值。这一点的实际影响没有量过。
 
 ## 十二、训练与选模
 
@@ -1039,6 +1040,82 @@ $G_k\subset G$ 是落在第 $k$ 档的 query。注意：分档变量就是 Last 
 | R1、R2、R5、S300 | — | 实验臂代号，定义见第十一节（四） |
 | Last | — | 取同一设备最近一次读数的基线，定义见第六节 |
 
+## 十八、单序列去噪器
+
+2026-12-16 起的新结构，来自导师 12 月组会的要求。取舍和验证步骤见 [改动说明](../experiments/joint_denoiser_20261216/CHANGE_PROPOSAL.md)。代码：`casas/joint_denoiser.py`。任务、数据、Z 坐标、口径 P1 都不变；第七到第十节（双塔、注入、读出）在这条线上不使用。
+
+### （一）坐标
+
+与第五节（二）相同，只把标准差的下限从 $10^{-5}$ 换成 $\sigma_{\min}=0.1$，并且方差为 0 的设备也用这个下限：
+
+$$
+\sigma^+_{b,d}=\begin{cases}1 & n_{b,d}\lt 2\\ \max(\hat\sigma_{b,d},\ \sigma_{\min}) & n_{b,d}\ge 2\end{cases},\qquad
+\tilde v_l=\frac{z_l-\mu_{b,d_l}}{\sigma^+_{b,d_l}},\qquad \tilde y_n=\frac{y_n-\kappa_n}{\sigma^+_n}
+$$
+
+$\kappa_n$ 是目标的中心：默认取 $\mu_n$；`target_center: last` 时取 Last 值 $z_{l^*(n)}$，没有历史时仍取 $\mu_n$。代码：`normalize_context(..., std_floor)`、`JointDenoiser.encode`。
+
+### （二）token 与序列
+
+$$
+c_l=w_v\tilde v_l+b_v+E_{\text{dev}}(d_l)+P(\tau_l)+r_c,\qquad
+q_n=w_xx_{t,n}+b_x+E_{\text{dev}}(d_n)+P(\tau_n)+r_q+E_{\text{flag}}[h_n]
+$$
+
+$$
+S^{(0)}=[\,c_1,\dots,c_L,\ q_1,\dots,q_N\,]\in\mathbb{R}^{(L+N)\times D},\qquad
+t_i=\begin{cases}1 & i\in\text{context}\\ t & i\in\text{query}\end{cases}
+$$
+
+$E_{\text{dev}}$ 与第七节（一）相同。$P(\tau)$ 是一天和一周两个相位的正弦、余弦经过一个线性层。代码：`JointDenoiser.encode`、`phase`。
+
+### （三）Transformer 块
+
+$\mathrm{role}(i)$ 是 context 或 query，两种角色各有一个零初始化的线性层；其余参数共用。$\psi(t)$ 是流时间嵌入，末尾带 SiLU。
+
+$$
+(s_1,g_1,a_1,s_2,g_2,a_2)_i=\mathrm{Linear}^{(j)}_{\mathrm{role}(i)}\big(\psi(t_i)\big)
+$$
+
+$$
+S\leftarrow S+a_1\odot\mathrm{Attn}\big(\mathrm{LN}(S)\odot(1+s_1)+g_1\big),\qquad
+S\leftarrow S+a_2\odot\mathrm{FFN}\big(\mathrm{LN}(S)\odot(1+s_2)+g_2\big)
+$$
+
+$\mathrm{Attn}$ 是 softmax 多头注意力，只屏蔽补齐位。每个头的第 $r$ 对通道按角度 $\omega_r(\tau_i-t_a)$ 旋转 Q 和 K：
+
+$$
+\omega_r=\frac{2\pi}{T_r},\qquad T_r=T_{\min}\Big(\frac{T_{\max}}{T_{\min}}\Big)^{r/(D/2H-1)},\qquad T_{\min}=60\ \text{秒},\ T_{\max}=86400\ \text{秒}
+$$
+
+代码：`JointBlock`、`rotate`。
+
+### （四）输出、损失、采样
+
+$$
+f_\theta(x_t,t;\mathcal C)_n=w_o^\top\Big(\mathrm{LN}(S^{(J)}_{L+n})\odot(1+s_o)+g_o\Big)+b_o
+$$
+
+损失和欧拉采样与第十一节（二）（三）是同一份代码（`FlowDenoiser.loss`、`FlowDenoiser.sample`），只把 $\sigma_n$ 换成 $\sigma^+_n$。
+
+| 臂 | 起点 $x_0$ | 流时间 | 网络目标 | 中心 $\kappa_n$ |
+|---|---|---|---|---|
+| `joint_noise` | $\varepsilon\sim\mathcal N(0,I)$ | $t\sim U[0,1)$ | $\tilde y-\varepsilon$ | $\mu_n$ |
+| `joint_det` | $0$ | $t=0$ | $\tilde y$ | $\mu_n$ |
+| `joint_noise_dlast` | $\varepsilon\sim\mathcal N(0,I)$ | $t\sim U[0,1)$ | $\tilde y-\varepsilon$ | $z_{l^*(n)}$ |
+
+### （五）由结构直接得到的事实
+
+1. **没有绑定序列位置或长度的参数。** 调换 context 事件的存放顺序、改变补齐的长度或方向，输出不变（`tests/test_joint_denoiser.py`）。
+2. **参数量。** $D=128$、$J=4$、4 个头时是 1,840,129 个，其中 196,608 个是设备文本向量的投影。
+3. **第 0 步。** 输出头零初始化，所以 `joint_det` 第 0 步的预测等于 $\kappa_n$。
+4. **第五节（三）第 4 条在这里同样成立**：网络不知道 $\mu$ 和 $\sigma^+$。`joint_noise_dlast` 也不例外。
+5. **欧拉步数少会让样本分布变窄。** 设条件分布是 $\mathcal N(m,s^2)$，速度完全正确，均匀走 $K$ 步，样本均值等于 $m$，样本标准差与真值之比是
+   $$
+   \rho_K(s)=\frac1s\prod_{k=0}^{K-1}\Big(1+\frac1K\cdot\frac{t_ks^2-(1-t_k)}{(1-t_k)^2+t_k^2s^2}\Big),\qquad t_k=\frac kK
+   $$
+   $s=0.2$ 时 $\rho_{10}=0.77$，$\rho_{20}=0.88$，$\rho_{100}=0.98$；$s=0.6$ 时分别是 0.87、0.93、0.99。数值验证：`experiments/joint_denoiser_20261216/synthetic_check.py` 训练出的小模型与此接近。所以 nRMSE 可以用较少的步数，CRPS 和覆盖率要用较多的步数。
+
 ## 修订记录
 
 | 日期 | 内容 |
@@ -1046,3 +1123,4 @@ $G_k\subset G$ 是落在第 $k$ 档的 query。注意：分档变量就是 Last 
 | 2026-12-03 | 第一版。由 11-09 的 Claude 文档《查询塔去噪器 Formulation》扩写，补上数据构造、context 塔、参数清单、评估口径和实现偏差；注入和读出的矩阵写法、收缩式重新对照代码核过 |
 | 2026-12-03 | 交叉核查后修订。改正：第十三节（四）两个口径的指标分母其实相同；有事件的设备是 112 个，hh103 是 8 个；读出与注入的差别是五处；各臂的运行状态。补充：网络调用次数、解码器实际执行了什么、覆盖率与 CRPS 在样本少时的偏差、选模值的偏差、四路随机数。验证脚本扩展到完整输出 |
 | 2026-12-03 | 第二轮核查后修订。改正：P1 多给模型的不包括损失权重；`predict_layers[0]` 算两遍；query 固定长度补齐的函数；`count_delta` 的用法。补充：R4 的定义、经验 CRPS、分块 rollout、用真值更新的 Last、分档贡献。与已有时序扩散工作的区别还没有并入本套文档 |
+| 2026-12-16 | 加第十八节（单序列去噪器）。第五节（三）加第 4 条：模型看不到被归一化去掉的均值和标准差 |

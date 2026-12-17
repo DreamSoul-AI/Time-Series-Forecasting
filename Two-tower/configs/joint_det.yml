@@ -1,0 +1,11 @@
+# 同一个网络，x = 0、t = 0，一步直接回归。与 joint_noise 只差这一处。
+base: joint_noise.yml
+experiment_note: Same network as joint_noise, single deterministic regression pass.
+checkpoint:
+  dir: /root/autodl-tmp/runs/joint_denoiser_20261216/joint_det
+joint:
+  objective: regression
+  sampling_steps: 1
+  num_samples: 1
+  val_sampling_steps: 1
+  val_num_samples: 1

@@ -215,6 +215,24 @@ flowchart TB
 
 图 6 的读法：读出和注入是同一种结构，差别有五处：key 来自元数据，不来自 $H$；Q、K 的投影有偏置；序列混合多一个偏置 $b^r$；没有 $W_O$ 和残差，换成标量投影 $w_p,b_p$；旁边并联一个直接头。两个输出头的输入 $\bar q$ 都过了 LayerNorm，读出里另有分数标准化，所以输出是 $x_t$ 的有界函数。公式见 FORMULATION 第十节。
 
+### （五）单序列去噪器（2026-12-16 起）
+
+`configs/joint_*.yml` 走这条路，不经过上面的双塔、注入和读出。
+
+```mermaid
+flowchart LR
+    N["高斯噪声 ε<br/>[B, N]"] --> Q["query 事件<br/>噪声状态、设备、时刻<br/>[B, N, D]，t 从 0 到 1"]
+    Q --> S["拼成一条序列<br/>[B, L+N, D]"]
+    A["context 事件<br/>读数、设备、时刻<br/>[B, L]"] --> C["线性投影<br/>[B, L, D]，t = 1"]
+    C --> S
+    S --> T["Transformer × J<br/>全注意力 + RoPE（真实秒数）<br/>AdaLN（流时间、角色）"]
+    T --> O["只取 query 位置<br/>输出速度 [B, N]"]
+    O -->|"欧拉法走 K 步"| Q
+    O --> Y["R 个样本取平均<br/>还原到 Z 坐标 [B, N]"]
+```
+
+从左到右是一次预测。context 始终干净，只有 query 那一段被反复更新。公式见 FORMULATION 第十八节。
+
 ## 五、训练与采样的时序
 
 ```mermaid
@@ -310,6 +328,7 @@ flowchart TB
 | `src/train_denoiser.py` | 配置检查、开训前检查、训练循环、评估、指标 | 十二、十三 |
 | `src/train.py` | 读配置、建数据模块、建 B 的骨架模型、学习率调度器、随机种子 | 十二 |
 | `src/casas/query_denoiser.py` | 去噪器外壳：`encode`、`denoise`、`loss`、`sample` | 八（二）（三）、十（二）、十一 |
+| `src/casas/joint_denoiser.py` | 单序列去噪器：`encode`、`denoise`；损失和采样继承 `query_denoiser.py` 的 `FlowDenoiser` | 十八 |
 | `src/casas/dual_tower_model.py` | 设备嵌入、context 塔的包装、查询塔、注入、MAHV 读出 | 七（一）（五）、八、九、十 |
 | `src/model/timemixer.py` | TimeMixer：多尺度输入、PDM 块 | 七（二）到（四） |
 | `src/casas/time_features.py` | 时间嵌入 | 七（一） |
@@ -481,3 +500,4 @@ flowchart TB
 | 2026-12-03 | 第一版 |
 | 2026-12-03 | 交叉核查后修订。图 1 补 hh103 训练段的用途；图 2 补锚点的第三个条件；图 4 改成尺度 0 不做平均；图 8 补损失调用；图 9 改正不在这条线上的文件名单，补四个没有画的文件；图 10、图 11 按实际运行状态改正；输出文件表注明只有 R2、R5 走完 |
 | 2026-12-03 | 第二轮核查后修订。图 3 补读出 key 的来源；图 2 说明改为三个 collate 函数；图 9 补 `casas/task.py`；图 11 标明三个模型各是哪个，补旧分母和第三轮；目录表和图 12 补 9-23 首轮的目录；补缩写 |
+| 2026-12-16 | 加单序列去噪器：第四节（五）和模块表一行 |

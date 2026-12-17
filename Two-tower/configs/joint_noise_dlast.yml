@@ -1,0 +1,7 @@
+# 目标改成相对 Last 的变化量。与 joint_noise 只差这一处。
+base: joint_noise.yml
+experiment_note: joint_noise with the target centred on the last context reading.
+checkpoint:
+  dir: /root/autodl-tmp/runs/joint_denoiser_20261216/joint_noise_dlast
+joint:
+  target_center: last

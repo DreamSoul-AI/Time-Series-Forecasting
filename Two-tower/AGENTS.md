@@ -42,7 +42,7 @@
 服务器上 `python` 不在 PATH，用 `/root/miniconda3/bin/python`（下面记作 `$PY`）。所有命令在代码根目录执行。
 
 ```bash
-# 测试。现在能跑的是 test_denoiser.py；test_queue.py、test_flow.py、test_loss_space.py
+# 测试。现在能跑的是 test_denoiser.py 和 test_joint_denoiser.py（单序列模型）；test_queue.py、test_flow.py、test_loss_space.py
 # 依赖本地代码副本里没有的文件（queue_after_b.py、configs/flow_velocity.yml），很可能跑不过
 $PY -m pytest tests/test_denoiser.py -q
 
