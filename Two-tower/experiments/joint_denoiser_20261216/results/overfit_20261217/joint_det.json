@@ -1,0 +1,122 @@
+{
+  "config": "configs/joint_det.yml",
+  "joint": {
+    "objective": "regression",
+    "target_center": "mean",
+    "level_input": false,
+    "d_model": 128,
+    "layers": 4,
+    "heads": 4,
+    "std_floor": 0.1,
+    "sampling_steps": 1,
+    "num_samples": 1,
+    "val_sampling_steps": 1,
+    "val_num_samples": 1
+  },
+  "result": {
+    "passed": true,
+    "final": {
+      "step": 3000,
+      "loss": 0.0036286753602325916,
+      "nrmse": 0.05317542512945449,
+      "last_nrmse": 0.8184627734487264,
+      "ratio": 0.06496987627841784,
+      "crps": 0.020135428031545083,
+      "slope": null,
+      "train_step_ms": 354.645830899477,
+      "eval_seconds": 0.20553253591060638,
+      "minutes": 17.756318830698728,
+      "fit_pass": true,
+      "slope_pass": null
+    },
+    "history": [
+      {
+        "step": 1000,
+        "loss": 0.19569256901741028,
+        "nrmse": 0.07516762277114415,
+        "last_nrmse": 0.8184627734487264,
+        "ratio": 0.09184000202527613,
+        "crps": 0.03010057584774342,
+        "slope": null,
+        "train_step_ms": 355.1682489961386,
+        "eval_seconds": 0.21777234971523285,
+        "minutes": 5.923160510261853,
+        "fit_pass": true,
+        "slope_pass": null
+      },
+      {
+        "step": 2000,
+        "loss": 0.0039032278582453728,
+        "nrmse": 0.04491891013896042,
+        "last_nrmse": 0.8184627734487264,
+        "ratio": 0.05488204423725622,
+        "crps": 0.01771158901919383,
+        "slope": null,
+        "train_step_ms": 354.9218789637089,
+        "eval_seconds": 0.2075013965368271,
+        "minutes": 11.842061054209868,
+        "fit_pass": true,
+        "slope_pass": null
+      },
+      {
+        "step": 3000,
+        "loss": 0.0036286753602325916,
+        "nrmse": 0.05317542512945449,
+        "last_nrmse": 0.8184627734487264,
+        "ratio": 0.06496987627841784,
+        "crps": 0.020135428031545083,
+        "slope": null,
+        "train_step_ms": 354.645830899477,
+        "eval_seconds": 0.20553253591060638,
+        "minutes": 17.756318830698728,
+        "fit_pass": true,
+        "slope_pass": null
+      }
+    ],
+    "houses": {
+      "house:hh106": {
+        "n": 615,
+        "nrmse": 0.01819444765820892,
+        "last_nrmse": 0.9167506705021814,
+        "rmse_raw": 0.23303807062687684,
+        "last_rmse_raw": 11.639654416837807
+      },
+      "house:hh102": {
+        "n": 1223,
+        "nrmse": 0.0922428805227084,
+        "last_nrmse": 0.8802460428557335,
+        "rmse_raw": 2.2809406414717937,
+        "last_rmse_raw": 14.219429531838214
+      },
+      "house:hh101": {
+        "n": 808,
+        "nrmse": 0.024692823764172533,
+        "last_nrmse": 0.7796632870096106,
+        "rmse_raw": 0.3794204590824845,
+        "last_rmse_raw": 11.826878466865661
+      },
+      "house:hh105": {
+        "n": 572,
+        "nrmse": 0.015248834603889825,
+        "last_nrmse": 0.7123250556271525,
+        "rmse_raw": 0.2012942548017569,
+        "last_rmse_raw": 9.33374708517943
+      },
+      "house:hh104": {
+        "n": 833,
+        "nrmse": 0.016223682856610775,
+        "last_nrmse": 0.7493919885596615,
+        "rmse_raw": 0.21503036603851916,
+        "last_rmse_raw": 8.943237034958013
+      }
+    },
+    "windows": 64,
+    "queries": 4051,
+    "batch_shape": {
+      "context": 1618,
+      "query": 243
+    },
+    "parameters": 1840129,
+    "peak_cuda_memory_bytes": 6615993344
+  }
+}
