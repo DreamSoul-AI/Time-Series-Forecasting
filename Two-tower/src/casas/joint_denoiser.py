@@ -16,6 +16,9 @@ objective:
 target_center:
   mean  y is measured from the device mean inside the context window
   last  y is measured from the device's last context reading (mean if it has none)
+level_input:
+  False  the network never sees the mean and sigma^+ that the window normalisation removes
+  True   q_n += W_l [mu_n, log sigma^+_n], so it can tell whether a device is above its usual level
 """
 from dataclasses import dataclass
 import math
@@ -41,6 +44,7 @@ CONTEXT, QUERY = 0, 1  # roles
 class JointConfig:
     objective: str = 'flow'
     target_center: str = 'mean'
+    level_input: bool = False
     d_model: int = 128
     layers: int = 4
     heads: int = 4
@@ -66,6 +70,8 @@ class JointConfig:
                              ('aggregate', ('mean', 'median'))):
             if getattr(self, key) not in allowed:
                 raise ValueError(f'{key} must be one of {allowed}')
+        if not isinstance(self.level_input, bool):
+            raise ValueError('level_input must be true or false')
         for key in ('d_model', 'layers', 'heads', 'ffn_mult', 'time_dim', 'sampling_steps',
                     'num_samples', 'sample_chunk_size', 'val_sampling_steps', 'val_num_samples',
                     'val_batch_stride'):
@@ -186,12 +192,16 @@ class JointDenoiser(FlowDenoiser):
         for layer in (self.final_adaln, self.head):
             nn.init.zeros_(layer.weight)
             nn.init.zeros_(layer.bias)
+        # Created last: with the same seed every other weight starts as it does without this input.
+        self.level_in = nn.Linear(2, d, bias=False) if cfg.level_input else None  # W_l
 
     def preflight_groups(self):
         """Parameter prefix -> must its gradient be non-zero before the first update?"""
         # Everything before the zero-initialised head gets gradient only after it moves.
         zero_at_start = ('device_embedding.', 'value_in.', 'noise_in.', 'phase_in.', 'role',
                          'history_flag.', 'time_mlp.', 'blocks.', 'final_adaln.')
+        if self.level_in is not None:
+            zero_at_start += ('level_in.',)
         return {'head.': True, **{prefix: False for prefix in zero_at_start}}
 
     # ------------------------------------------------------------------ encode
@@ -210,6 +220,7 @@ class JointDenoiser(FlowDenoiser):
         normalized, stats = normalize_context(clean, self.num_sensors, std_floor=self.cfg.std_floor)
         ids = clean['query_sensor']
         mean, std = stats.mean.gather(1, ids), stats.std.gather(1, ids)
+        level = torch.stack((mean, std.log()), dim=-1)  # always the window mean, whatever the target centre
         last = query_last(clean, self.num_sensors)
         if self.cfg.target_center == 'last':
             mean = torch.where(last.has_history, last.value.squeeze(-1), mean)
@@ -218,6 +229,8 @@ class JointDenoiser(FlowDenoiser):
                    + self.phase(clean['context_time']) + self.role[CONTEXT])
         query = (self.device_embedding(ids) + self.phase(clean['query_time']) + self.role[QUERY]
                  + self.history_flag(last.has_history.long()))
+        if self.level_in is not None:
+            query = query + self.level_in(level)
         require_finite('context tokens', context)
         require_finite('query tokens', query)
 
@@ -240,7 +253,7 @@ class JointDenoiser(FlowDenoiser):
 
     @staticmethod
     def without_context(condition: JointCondition) -> JointCondition:
-        """Diagnostic: hide every context token. mean/std still come from the context."""
+        """Diagnostic: hide every context token. mean/std (and level_input) still come from the context."""
         visible = condition.visible.clone()
         visible[:, :condition.context_tokens.shape[1]] = False
         return condition._replace(visible=visible)

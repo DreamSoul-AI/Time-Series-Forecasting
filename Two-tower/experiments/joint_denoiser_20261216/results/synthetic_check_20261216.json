@@ -233,7 +233,8 @@
   "passed": true,
   "sampling_steps": 1,
   "samples": 1,
-  "windows": 400
+  "windows": 400,
+  "note": "diagnostic version of level_input inside synthetic_check.py (with a bias term); superseded"
  },
  {
   "arm": "joint_noise",
@@ -296,7 +297,8 @@
   "passed": false,
   "sampling_steps": 20,
   "samples": 200,
-  "windows": 400
+  "windows": 400,
+  "note": "diagnostic version of level_input inside synthetic_check.py (with a bias term); superseded"
  },
  {
   "arm": "joint_det",
@@ -871,6 +873,457 @@
     "mean_pass": true,
     "std_ratio": 0.9918286800384521,
     "std_pass": true
+   }
+  ],
+  "passed": true
+ },
+ {
+  "arm": "joint_noise_level",
+  "truth": "absolute",
+  "level_input": true,
+  "steps": 4000,
+  "seed": 0,
+  "sampling_steps": 10,
+  "samples": 100,
+  "windows": 200,
+  "seconds": 321.65600000001723,
+  "parameters": 316865,
+  "devices": [
+   {
+    "device": 0,
+    "n": 316,
+    "rmse_excess": 0.01956772804260254,
+    "mean_error_rms": 0.039758406579494476,
+    "true_std": 0.20000003278255463,
+    "last_rmse": 0.22883082926273346,
+    "model_rmse": 0.2010621577501297,
+    "mean_pass": true,
+    "std_ratio": 0.8779171705245972,
+    "std_pass": false,
+    "std_ratio_exact_field": 0.7708765596368822
+   },
+   {
+    "device": 1,
+    "n": 288,
+    "rmse_excess": 0.014415502548217773,
+    "mean_error_rms": 0.10224481672048569,
+    "true_std": 0.5999999642372131,
+    "last_rmse": 1.4601351022720337,
+    "model_rmse": 0.6155972480773926,
+    "mean_pass": true,
+    "std_ratio": 0.87000972032547,
+    "std_pass": false,
+    "std_ratio_exact_field": 0.8696649669853154
+   },
+   {
+    "device": 2,
+    "n": 276,
+    "rmse_excess": 0.034128427505493164,
+    "mean_error_rms": 0.0790439322590828,
+    "true_std": 0.2999999523162842,
+    "last_rmse": 0.6332669854164124,
+    "model_rmse": 0.32094913721084595,
+    "mean_pass": true,
+    "std_ratio": 0.9232289791107178,
+    "std_pass": false,
+    "std_ratio_exact_field": 0.8228849812044879
+   },
+   {
+    "device": 3,
+    "n": 313,
+    "rmse_excess": 0.005997300148010254,
+    "mean_error_rms": 0.07539454102516174,
+    "true_std": 0.6873865127563477,
+    "last_rmse": 0.8562866449356079,
+    "model_rmse": 0.7090228199958801,
+    "mean_pass": true,
+    "std_ratio": 0.9548579454421997,
+    "std_pass": true
+   }
+  ],
+  "passed": false
+ },
+ {
+  "arm": "joint_noise_level",
+  "truth": "absolute",
+  "level_input": true,
+  "steps": 4000,
+  "seed": 0,
+  "sampling_steps": 20,
+  "samples": 100,
+  "windows": 200,
+  "seconds": 399.98399999999674,
+  "parameters": 316865,
+  "devices": [
+   {
+    "device": 0,
+    "n": 316,
+    "rmse_excess": 0.020161867141723633,
+    "mean_error_rms": 0.040363408625125885,
+    "true_std": 0.20000003278255463,
+    "last_rmse": 0.22883082926273346,
+    "model_rmse": 0.20115651190280914,
+    "mean_pass": true,
+    "std_ratio": 0.9524984359741211,
+    "std_pass": true,
+    "std_ratio_exact_field": 0.8800162429780785
+   },
+   {
+    "device": 1,
+    "n": 288,
+    "rmse_excess": 0.014790773391723633,
+    "mean_error_rms": 0.10357695072889328,
+    "true_std": 0.5999999642372131,
+    "last_rmse": 1.4601351022720337,
+    "model_rmse": 0.6161438822746277,
+    "mean_pass": true,
+    "std_ratio": 0.9283344745635986,
+    "std_pass": false,
+    "std_ratio_exact_field": 0.9327809602731613
+   },
+   {
+    "device": 2,
+    "n": 276,
+    "rmse_excess": 0.03448939323425293,
+    "mean_error_rms": 0.07946790009737015,
+    "true_std": 0.2999999523162842,
+    "last_rmse": 0.6332669854164124,
+    "model_rmse": 0.3210640847682953,
+    "mean_pass": true,
+    "std_ratio": 0.989667534828186,
+    "std_pass": true,
+    "std_ratio_exact_field": 0.9079041150153541
+   },
+   {
+    "device": 3,
+    "n": 313,
+    "rmse_excess": 0.0059310197830200195,
+    "mean_error_rms": 0.07497606426477432,
+    "true_std": 0.6873865127563477,
+    "last_rmse": 0.8562866449356079,
+    "model_rmse": 0.7085598707199097,
+    "mean_pass": true,
+    "std_ratio": 0.9764045476913452,
+    "std_pass": true
+   }
+  ],
+  "passed": false
+ },
+ {
+  "arm": "joint_noise_level",
+  "truth": "absolute",
+  "level_input": true,
+  "steps": 4000,
+  "seed": 0,
+  "sampling_steps": 100,
+  "samples": 100,
+  "windows": 200,
+  "seconds": 785.3589999999967,
+  "parameters": 316865,
+  "devices": [
+   {
+    "device": 0,
+    "n": 316,
+    "rmse_excess": 0.020715951919555664,
+    "mean_error_rms": 0.040919896215200424,
+    "true_std": 0.20000003278255463,
+    "last_rmse": 0.22883082926273346,
+    "model_rmse": 0.20120204985141754,
+    "mean_pass": true,
+    "std_ratio": 1.0159026384353638,
+    "std_pass": true,
+    "std_ratio_exact_field": 0.9748945416308548
+   },
+   {
+    "device": 1,
+    "n": 288,
+    "rmse_excess": 0.015174031257629395,
+    "mean_error_rms": 0.10491998493671417,
+    "true_std": 0.5999999642372131,
+    "last_rmse": 1.4601351022720337,
+    "model_rmse": 0.616303026676178,
+    "mean_pass": true,
+    "std_ratio": 0.9799818992614746,
+    "std_pass": true,
+    "std_ratio_exact_field": 0.9861943742223737
+   },
+   {
+    "device": 2,
+    "n": 276,
+    "rmse_excess": 0.034844398498535156,
+    "mean_error_rms": 0.07988287508487701,
+    "true_std": 0.2999999523162842,
+    "last_rmse": 0.6332669854164124,
+    "model_rmse": 0.3211436867713928,
+    "mean_pass": true,
+    "std_ratio": 1.048138976097107,
+    "std_pass": true,
+    "std_ratio_exact_field": 0.9809142238074304
+   },
+   {
+    "device": 3,
+    "n": 313,
+    "rmse_excess": 0.006011247634887695,
+    "mean_error_rms": 0.07548302412033081,
+    "true_std": 0.6873865127563477,
+    "last_rmse": 0.8562866449356079,
+    "model_rmse": 0.7073952555656433,
+    "mean_pass": true,
+    "std_ratio": 0.9971252083778381,
+    "std_pass": true
+   }
+  ],
+  "passed": true
+ },
+ {
+  "arm": "joint_noise_level",
+  "truth": "window",
+  "level_input": true,
+  "steps": 4000,
+  "seed": 0,
+  "sampling_steps": 10,
+  "samples": 100,
+  "windows": 200,
+  "seconds": 311.2029999999795,
+  "parameters": 316865,
+  "devices": [
+   {
+    "device": 0,
+    "n": 316,
+    "rmse_excess": 0.00446474552154541,
+    "mean_error_rms": 0.00936401542276144,
+    "true_std": 0.08796659857034683,
+    "last_rmse": 0.10980196297168732,
+    "model_rmse": 0.09556566923856735,
+    "mean_pass": true,
+    "std_ratio": 0.7854526042938232,
+    "std_pass": false,
+    "std_ratio_exact_field": 0.7708765596368822
+   },
+   {
+    "device": 1,
+    "n": 288,
+    "rmse_excess": 0.0035889148712158203,
+    "mean_error_rms": 0.024202240630984306,
+    "true_std": 0.2504717707633972,
+    "last_rmse": 0.5942292809486389,
+    "model_rmse": 0.2820180356502533,
+    "mean_pass": true,
+    "std_ratio": 0.8558871746063232,
+    "std_pass": false,
+    "std_ratio_exact_field": 0.8696649669853154
+   },
+   {
+    "device": 2,
+    "n": 276,
+    "rmse_excess": 0.003960967063903809,
+    "mean_error_rms": 0.012952395714819431,
+    "true_std": 0.12936143577098846,
+    "last_rmse": 0.28498873114585876,
+    "model_rmse": 0.13987386226654053,
+    "mean_pass": true,
+    "std_ratio": 0.8451740145683289,
+    "std_pass": false,
+    "std_ratio_exact_field": 0.8228849812044879
+   },
+   {
+    "device": 3,
+    "n": 313,
+    "rmse_excess": 0.005157113075256348,
+    "mean_error_rms": 0.033739373087882996,
+    "true_std": 0.2976135313510895,
+    "last_rmse": 0.4074729382991791,
+    "model_rmse": 0.3371967375278473,
+    "mean_pass": true,
+    "std_ratio": 0.9617437124252319,
+    "std_pass": true
+   }
+  ],
+  "passed": false
+ },
+ {
+  "arm": "joint_noise_level",
+  "truth": "window",
+  "level_input": true,
+  "steps": 4000,
+  "seed": 0,
+  "sampling_steps": 20,
+  "samples": 100,
+  "windows": 200,
+  "seconds": 387.4529999999795,
+  "parameters": 316865,
+  "devices": [
+   {
+    "device": 0,
+    "n": 316,
+    "rmse_excess": 0.005468606948852539,
+    "mean_error_rms": 0.010365916416049004,
+    "true_std": 0.08796659857034683,
+    "last_rmse": 0.10980196297168732,
+    "model_rmse": 0.09562419354915619,
+    "mean_pass": true,
+    "std_ratio": 0.8977201581001282,
+    "std_pass": false,
+    "std_ratio_exact_field": 0.8800162429780785
+   },
+   {
+    "device": 1,
+    "n": 288,
+    "rmse_excess": 0.004076242446899414,
+    "mean_error_rms": 0.02579610049724579,
+    "true_std": 0.2504717707633972,
+    "last_rmse": 0.5942292809486389,
+    "model_rmse": 0.28252339363098145,
+    "mean_pass": true,
+    "std_ratio": 0.9162827730178833,
+    "std_pass": false,
+    "std_ratio_exact_field": 0.9327809602731613
+   },
+   {
+    "device": 2,
+    "n": 276,
+    "rmse_excess": 0.004569530487060547,
+    "mean_error_rms": 0.013914013281464577,
+    "true_std": 0.12936143577098846,
+    "last_rmse": 0.28498873114585876,
+    "model_rmse": 0.1399911791086197,
+    "mean_pass": true,
+    "std_ratio": 0.9301300644874573,
+    "std_pass": false,
+    "std_ratio_exact_field": 0.9079041150153541
+   },
+   {
+    "device": 3,
+    "n": 313,
+    "rmse_excess": 0.005234956741333008,
+    "mean_error_rms": 0.033993739634752274,
+    "true_std": 0.2976135313510895,
+    "last_rmse": 0.4074729382991791,
+    "model_rmse": 0.3375023603439331,
+    "mean_pass": true,
+    "std_ratio": 0.9811093211174011,
+    "std_pass": true
+   }
+  ],
+  "passed": false
+ },
+ {
+  "arm": "joint_noise_level",
+  "truth": "window",
+  "level_input": true,
+  "steps": 4000,
+  "seed": 0,
+  "sampling_steps": 100,
+  "samples": 100,
+  "windows": 200,
+  "seconds": 784.7339999999967,
+  "parameters": 316865,
+  "devices": [
+   {
+    "device": 0,
+    "n": 316,
+    "rmse_excess": 0.006577849388122559,
+    "mean_error_rms": 0.011371921747922897,
+    "true_std": 0.08796659857034683,
+    "last_rmse": 0.10980196297168732,
+    "model_rmse": 0.09587410092353821,
+    "mean_pass": true,
+    "std_ratio": 0.9957819581031799,
+    "std_pass": true,
+    "std_ratio_exact_field": 0.9748945416308548
+   },
+   {
+    "device": 1,
+    "n": 288,
+    "rmse_excess": 0.004567503929138184,
+    "mean_error_rms": 0.02730959840118885,
+    "true_std": 0.2504717707633972,
+    "last_rmse": 0.5942292809486389,
+    "model_rmse": 0.2829881012439728,
+    "mean_pass": true,
+    "std_ratio": 0.9721099138259888,
+    "std_pass": true,
+    "std_ratio_exact_field": 0.9861943742223737
+   },
+   {
+    "device": 2,
+    "n": 276,
+    "rmse_excess": 0.0052831172943115234,
+    "mean_error_rms": 0.01496356725692749,
+    "true_std": 0.12936143577098846,
+    "last_rmse": 0.28498873114585876,
+    "model_rmse": 0.1401207000017166,
+    "mean_pass": true,
+    "std_ratio": 1.0098097324371338,
+    "std_pass": true,
+    "std_ratio_exact_field": 0.9809142238074304
+   },
+   {
+    "device": 3,
+    "n": 313,
+    "rmse_excess": 0.005334019660949707,
+    "mean_error_rms": 0.03431457281112671,
+    "true_std": 0.2976135313510895,
+    "last_rmse": 0.4074729382991791,
+    "model_rmse": 0.3374672830104828,
+    "mean_pass": true,
+    "std_ratio": 0.9984750747680664,
+    "std_pass": true
+   }
+  ],
+  "passed": true
+ },
+ {
+  "arm": "joint_det",
+  "truth": "absolute",
+  "level_input": true,
+  "steps": 4000,
+  "seed": 0,
+  "sampling_steps": 1,
+  "samples": 1,
+  "windows": 400,
+  "seconds": 275.344000000041,
+  "parameters": 316865,
+  "devices": [
+   {
+    "device": 0,
+    "n": 593,
+    "rmse_excess": 0.023114681243896484,
+    "mean_error_rms": 0.043249864131212234,
+    "true_std": 0.20000003278255463,
+    "last_rmse": 0.23104862868785858,
+    "model_rmse": 0.20291182398796082,
+    "mean_pass": true
+   },
+   {
+    "device": 1,
+    "n": 576,
+    "rmse_excess": 0.0005000829696655273,
+    "mean_error_rms": 0.018981298431754112,
+    "true_std": 0.6000000834465027,
+    "last_rmse": 1.3641256093978882,
+    "model_rmse": 0.6015806198120117,
+    "mean_pass": true
+   },
+   {
+    "device": 2,
+    "n": 620,
+    "rmse_excess": 0.0017131567001342773,
+    "mean_error_rms": 0.017568163573741913,
+    "true_std": 0.30000004172325134,
+    "last_rmse": 0.6607640981674194,
+    "model_rmse": 0.3025122284889221,
+    "mean_pass": true
+   },
+   {
+    "device": 3,
+    "n": 589,
+    "rmse_excess": 0.0015884637832641602,
+    "mean_error_rms": 0.038759198039770126,
+    "true_std": 0.6873864531517029,
+    "last_rmse": 0.7842355966567993,
+    "model_rmse": 0.6682879328727722,
+    "mean_pass": true
    }
   ],
   "passed": true

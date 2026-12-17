@@ -231,7 +231,7 @@ flowchart LR
     O --> Y["R 个样本取平均<br/>还原到 Z 坐标 [B, N]"]
 ```
 
-从左到右是一次预测。context 始终干净，只有 query 那一段被反复更新。公式见 FORMULATION 第十八节。
+从左到右是一次预测。context 始终干净，只有 query 那一段被反复更新。`joint_noise_level` 这个臂在 query 事件上多输入一项：窗口内的设备均值和标准差。公式见 FORMULATION 第十八节。
 
 ## 五、训练与采样的时序
 

@@ -9,11 +9,11 @@ so the model has to find the last reading of the right device among the context 
 
 --truth window    the law above holds in window coordinates: l and y are measured from the device's
                   mean in units of its sigma^+ inside the context window. Tests the implementation.
---truth absolute  the law holds in train-z units. The formula normalises every window and never tells
-                  the model the removed mean and sigma^+, so a pull towards a fixed level cannot be
-                  learned. This was the first version of the check (2026-12-16) and it fails.
---level-input     diagnostic only: adds a linear map of (mean, log sigma^+) to the query tokens.
-                  Not part of the confirmed formula, lives only in this script.
+--truth absolute  the law holds in train-z units. The formula normalises every window and, without
+                  level_input, never tells the model the removed mean and sigma^+, so a pull towards a
+                  fixed level cannot be learned. This was the first version of the check (2026-12-16):
+                  the first three arms fail it, joint_noise_level is meant to pass it.
+--level-input     switches level_input on for any arm, e.g. joint_det.
 
 Pass criteria, fixed before the first run (held-out windows, every device separately):
   mean  RMSE of the sample mean is less than 5% above the RMSE of the true conditional mean
@@ -40,21 +40,6 @@ SLOPE = torch.tensor([0.9, 0.0, 0.5, 1.0])
 SHIFT = torch.tensor([0.0, 0.5, 0.0, 0.45])
 STD = torch.tensor([0.2, 0.6, 0.3, 1.5 * (0.7 * 0.3) ** 0.5])
 DEVICES, CONTEXT, QUERY = 4, 24, 6
-
-
-class LevelInputDenoiser(JointDenoiser):
-    """Diagnostic: the query token also knows the mean and sigma^+ that were normalised away."""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.level_in = torch.nn.Linear(2, self.cfg.d_model)
-
-    def encode(self, batch):
-        c = super().encode(batch)
-        _, stats = normalize_context(batch, self.num_sensors, std_floor=self.cfg.std_floor)
-        mean, std = (v.gather(1, batch['query_sensor']) for v in (stats.mean, stats.std))
-        level = torch.stack((mean, std.log()), dim=-1)
-        return c._replace(query_tokens=c.query_tokens + self.level_in(level))
 
 
 def make_batch(size, rng, truth):
@@ -103,12 +88,13 @@ def exact_euler_std(true_std, steps):
 def run(arm, steps, seed, truth, level_input, windows, samples, sampling_steps):
     flow = arm != 'joint_det'
     budget = {} if flow else dict(sampling_steps=1, num_samples=1, val_sampling_steps=1, val_num_samples=1)
-    cfg = JointConfig(objective='flow' if flow else 'regression',
+    level_input = level_input or arm == 'joint_noise_level'
+    cfg = JointConfig(objective='flow' if flow else 'regression', level_input=level_input,
                       target_center='last' if arm == 'joint_noise_dlast' else 'mean',
                       d_model=64, layers=3, heads=4, **budget)
     torch.manual_seed(seed)
     rng = torch.Generator().manual_seed(seed)
-    model = (LevelInputDenoiser if level_input else JointDenoiser)(cfg, DEVICES, device_embedding_mode='learned')
+    model = JointDenoiser(cfg, DEVICES, device_embedding_mode='learned')
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
     warmup, average = Warmup(optimizer, 200), WeightAverage(model, 0.999)
     started, window = time.monotonic(), []
@@ -170,7 +156,7 @@ def score(arm, batch, mean, std, out, flow, k):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--arms', nargs='+', default=['joint_noise', 'joint_det', 'joint_noise_dlast'])
+    parser.add_argument('--arms', nargs='+', default=['joint_noise', 'joint_det', 'joint_noise_dlast', 'joint_noise_level'])
     parser.add_argument('--truth', choices=('window', 'absolute'), default='window')
     parser.add_argument('--level-input', action='store_true')
     parser.add_argument('--steps', type=int, default=4000)

@@ -1069,6 +1069,14 @@ $$
 
 $E_{\text{dev}}$ 与第七节（一）相同。$P(\tau)$ 是一天和一周两个相位的正弦、余弦经过一个线性层。代码：`JointDenoiser.encode`、`phase`。
 
+`level_input: true`（只有 `joint_noise_level` 打开）时，query token 再加一项：
+
+$$
+q_n\leftarrow q_n+W_\ell\,[\,\mu_n,\ \log\sigma^+_n\,]^\top,\qquad W_\ell\in\mathbb{R}^{D\times 2}
+$$
+
+这里的 $\mu_n$ 始终是窗口内的设备均值，与 $\kappa_n$ 怎么取无关。
+
 ### （三）Transformer 块
 
 $\mathrm{role}(i)$ 是 context 或 query，两种角色各有一个零初始化的线性层；其余参数共用。$\psi(t)$ 是流时间嵌入，末尾带 SiLU。
@@ -1103,13 +1111,14 @@ $$
 | `joint_noise` | $\varepsilon\sim\mathcal N(0,I)$ | $t\sim U[0,1)$ | $\tilde y-\varepsilon$ | $\mu_n$ |
 | `joint_det` | $0$ | $t=0$ | $\tilde y$ | $\mu_n$ |
 | `joint_noise_dlast` | $\varepsilon\sim\mathcal N(0,I)$ | $t\sim U[0,1)$ | $\tilde y-\varepsilon$ | $z_{l^*(n)}$ |
+| `joint_noise_level` | $\varepsilon\sim\mathcal N(0,I)$ | $t\sim U[0,1)$ | $\tilde y-\varepsilon$ | $\mu_n$（另加水平输入，见（二）） |
 
 ### （五）由结构直接得到的事实
 
 1. **没有绑定序列位置或长度的参数。** 调换 context 事件的存放顺序、改变补齐的长度或方向，输出不变（`tests/test_joint_denoiser.py`）。
-2. **参数量。** $D=128$、$J=4$、4 个头时是 1,840,129 个，其中 196,608 个是设备文本向量的投影。
+2. **参数量。** $D=128$、$J=4$、4 个头时是 1,840,129 个（`joint_noise_level` 多 256 个），其中 196,608 个是设备文本向量的投影。
 3. **第 0 步。** 输出头零初始化，所以 `joint_det` 第 0 步的预测等于 $\kappa_n$。
-4. **第五节（三）第 4 条在这里同样成立**：网络不知道 $\mu$ 和 $\sigma^+$。`joint_noise_dlast` 也不例外。
+4. **第五节（三）第 4 条在这里同样成立**：网络不知道 $\mu$ 和 $\sigma^+$。`joint_noise_dlast` 也不例外。`joint_noise_level` 是唯一的例外。
 5. **欧拉步数少会让样本分布变窄。** 设条件分布是 $\mathcal N(m,s^2)$，速度完全正确，均匀走 $K$ 步，样本均值等于 $m$，样本标准差与真值之比是
    $$
    \rho_K(s)=\frac1s\prod_{k=0}^{K-1}\Big(1+\frac1K\cdot\frac{t_ks^2-(1-t_k)}{(1-t_k)^2+t_k^2s^2}\Big),\qquad t_k=\frac kK
@@ -1124,3 +1133,4 @@ $$
 | 2026-12-03 | 交叉核查后修订。改正：第十三节（四）两个口径的指标分母其实相同；有事件的设备是 112 个，hh103 是 8 个；读出与注入的差别是五处；各臂的运行状态。补充：网络调用次数、解码器实际执行了什么、覆盖率与 CRPS 在样本少时的偏差、选模值的偏差、四路随机数。验证脚本扩展到完整输出 |
 | 2026-12-03 | 第二轮核查后修订。改正：P1 多给模型的不包括损失权重；`predict_layers[0]` 算两遍；query 固定长度补齐的函数；`count_delta` 的用法。补充：R4 的定义、经验 CRPS、分块 rollout、用真值更新的 Last、分档贡献。与已有时序扩散工作的区别还没有并入本套文档 |
 | 2026-12-16 | 加第十八节（单序列去噪器）。第五节（三）加第 4 条：模型看不到被归一化去掉的均值和标准差 |
+| 2026-12-16 | 第十八节加第四个臂 `joint_noise_level` 的水平输入 |

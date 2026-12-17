@@ -24,6 +24,7 @@ train:
 joint:
   objective: flow
   target_center: mean
+  level_input: false
   d_model: 128
   layers: 4
   heads: 4

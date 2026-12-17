@@ -19,7 +19,7 @@ from train_denoiser import (Warmup, WeightAverage, build_model, create_data, eva
                             train_epoch, validate_config)
 
 ROOT = Path(__file__).resolve().parents[1]
-ARMS = ('joint_noise', 'joint_det', 'joint_noise_dlast')
+ARMS = ('joint_noise', 'joint_det', 'joint_noise_dlast', 'joint_noise_level')
 torch.set_num_threads(1)
 
 
@@ -72,7 +72,8 @@ def test_arms_differ_in_one_factor_and_keep_the_data_protocol():
         a, b = other.pop('joint'), base.pop('joint')
         assert other == base
         budget = {'sampling_steps', 'num_samples', 'val_sampling_steps', 'val_num_samples'}
-        expected = {'objective'} | budget if arm == 'joint_det' else {'target_center'}
+        expected = {'joint_det': {'objective'} | budget, 'joint_noise_dlast': {'target_center'},
+                    'joint_noise_level': {'level_input'}}[arm]
         assert {k for k in a if a[k] != b[k]} == expected
 
 
@@ -118,6 +119,8 @@ def test_parameter_count_and_no_parameter_tied_to_length(tmp_path):
              embeddings=np.random.randn(5, 1536).astype('float32'))
     model = JointDenoiser(JointConfig(), 5, 'semantic', str(tmp_path / 'e.npz'), names)
     assert sum(p.numel() for p in model.parameters()) == 1_840_129
+    level = JointDenoiser(JointConfig(level_input=True), 5, 'semantic', str(tmp_path / 'e.npz'), names)
+    assert sum(p.numel() for p in level.parameters()) == 1_840_129 + 2 * 128
     allowed = {1, 2, 4, 64, 128, 256, 384, 512, 768, 1536}
     assert {size for p in model.parameters() for size in p.shape} <= allowed
 
@@ -145,6 +148,43 @@ def test_untrained_regression_predicts_its_centre(data):
         expected = c.mean if center == 'mean' else last.value.squeeze(-1)
         assert last.has_history[c.valid].all()
         torch.testing.assert_close(pred[c.valid], expected[c.valid])
+
+
+@pytest.mark.parametrize('center', ('mean', 'last'))
+def test_level_input_adds_only_the_removed_mean_and_log_std(data, center):
+    _, dm, plain = fixture_model(data, target_center=center)
+    _, _, level = fixture_model(data, arm='joint_noise_level', target_center=center)
+    shared = plain.state_dict()
+    assert set(level.state_dict()) - set(shared) == {'level_in.weight'}
+    assert all(torch.equal(v, level.state_dict()[k]) for k, v in shared.items())
+    b = next(iter(dm.test_dataloader()))
+    b['context_sensor'][0, ~b['context_mask'][0]] = b['query_sensor'][0, 0]  # other devices: no history
+    b['target_reg'] = torch.full_like(b['target_reg'], 9e9)  # labels must not matter
+    a, c = plain.encode(b), level.encode(b)
+    v = a.valid
+    expected = torch.zeros(*v.shape, 2)
+    for i, n in v.nonzero().tolist():
+        own = b['context_value'][i, ~b['context_mask'][i] & (b['context_sensor'][i] == b['query_sensor'][i, n]), 0]
+        if len(own) >= 2:
+            expected[i, n] = torch.stack((own.mean(), own.std(correction=0).clamp_min(0.1).log()))
+    assert (expected[v] == 0).all(-1).any() and (expected[v] != 0).all(-1).any()
+    added = expected @ level.level_in.weight.T
+    torch.testing.assert_close((c.query_tokens - a.query_tokens)[v], added[v], atol=1e-5, rtol=1e-4)
+    for x, y in zip(a._replace(query_tokens=a.mean), c._replace(query_tokens=c.mean)):
+        torch.testing.assert_close(x, y)  # context tokens, rotary angles, centre and scale are the same
+
+
+@pytest.mark.parametrize('arm', ('joint_noise', 'joint_noise_dlast', 'joint_noise_level'))
+def test_only_the_level_arm_can_tell_a_shifted_window_apart(data, arm):
+    _, dm, model = fixture_model(data, perturb=0.2, arm=arm)
+    b = next(iter(dm.test_dataloader()))
+    _, stats = normalize_context(b, model.num_sensors, std_floor=0.1)
+    assert (stats.std.gather(1, b['query_sensor'])[~b['query_mask']] > 0.1).all()
+    moved = {**b, 'context_value': 3 * b['context_value'] + 5}
+    noise = torch.randn(len(b['query_sensor']), 2, b['query_mask'].shape[1])
+    f, g = (model.sample(x, num_samples=2, initial_noise=noise)['prediction'] for x in (b, moved))
+    same = torch.allclose(g[~b['query_mask']], (3 * f + 5)[~b['query_mask']], atol=1e-4, rtol=1e-4)
+    assert same == (arm != 'joint_noise_level')
 
 
 @pytest.mark.parametrize('arm', ARMS)

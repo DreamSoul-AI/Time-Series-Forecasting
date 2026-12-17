@@ -1,0 +1,7 @@
+# 把窗口归一化去掉的均值和标准差告诉模型。与 joint_noise 只差这一处。
+base: joint_noise.yml
+experiment_note: joint_noise whose query tokens also see the removed window mean and log std.
+checkpoint:
+  dir: /root/autodl-tmp/runs/joint_denoiser_20261216/joint_noise_level
+joint:
+  level_input: true
