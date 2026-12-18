@@ -260,10 +260,10 @@ $$
 | 项 | 值 |
 |---|---|
 | 提交号（本地 / 服务器） | 代码和配置：本地 `147eb82`，服务器临时分支 `tmp/joint_denoiser_codeonly` 的 `5ce51a2`（12-18 上传并核对）。启动时队列脚本会把服务器提交号写进 `step3_logs/server_commit.txt` |
-| 生效配置哈希 | |
+| 生效配置哈希 | 哈希还没有记。`joint_det/config.json` 在 12-18 10:39 逐键看过：`objective` 是 regression，`val_batch_stride` 是 3，`window_stride` 是 20 和 10，采样 1 步 1 个样本，`max_hours` 是 2.0，与第二节一致；每轮选模的记录里 `batch_stride` 是 3，每轮 173 步。另外三个臂要等各自启动后再对 |
 | 输出目录 | `/root/autodl-tmp/runs/joint_denoiser_20261216/<臂>/` |
-| 开始 / 结束时间 | |
-| 退出状态 | |
+| 开始 / 结束时间 | 队列 2026-12-18 10:27:59（服务器时间）启动，进程号 22187；进度在 `step3_logs/status.txt` |
+| 退出状态 | 队列里的开训前检查四个臂都是退出码 0（10:27:59 到 10:36:07）；`joint_det` 10:36:07 开始训练。其余运行后填 |
 | 最优 epoch / 实际 epoch 数（每个臂） | |
 
 ## 九、结果
