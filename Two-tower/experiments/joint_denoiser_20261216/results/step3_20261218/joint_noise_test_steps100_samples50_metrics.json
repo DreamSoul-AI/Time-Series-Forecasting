@@ -1,0 +1,93 @@
+{
+  "groups": {
+    "all": {
+      "n": 62583,
+      "nrmse": 0.4921815420919565,
+      "last_nrmse": 0.4846763165316187,
+      "rmse_raw": 6.527183936430218,
+      "last_rmse_raw": 6.324248339677774
+    },
+    "house:hh103": {
+      "n": 62583,
+      "nrmse": 0.4921815420919565,
+      "last_nrmse": 0.4846763165316187,
+      "rmse_raw": 6.527183936430218,
+      "last_rmse_raw": 6.324248339677774
+    },
+    "device:hh103:LS005": {
+      "n": 15162,
+      "nrmse": 0.4329819973749578,
+      "last_nrmse": 0.4261824496203795,
+      "rmse_raw": 4.091308165102358,
+      "last_rmse_raw": 4.027058353160437
+    },
+    "device:hh103:LS004": {
+      "n": 7721,
+      "nrmse": 0.4771208332023585,
+      "last_nrmse": 0.4570209556316478,
+      "rmse_raw": 7.337697151080419,
+      "last_rmse_raw": 7.028578777156572
+    },
+    "device:hh103:LS007": {
+      "n": 10630,
+      "nrmse": 0.49926528620192445,
+      "last_nrmse": 0.49140444246776754,
+      "rmse_raw": 6.118047149480669,
+      "last_rmse_raw": 6.021719594290186
+    },
+    "device:hh103:LS003": {
+      "n": 7989,
+      "nrmse": 0.4572438232582859,
+      "last_nrmse": 0.4322446870888878,
+      "rmse_raw": 7.207274302683756,
+      "last_rmse_raw": 6.813227018836769
+    },
+    "device:hh103:LS009": {
+      "n": 5788,
+      "nrmse": 0.5730497771729567,
+      "last_nrmse": 0.4740886805112856,
+      "rmse_raw": 8.896114493269032,
+      "last_rmse_raw": 7.359826865206363
+    },
+    "device:hh103:LS002": {
+      "n": 5633,
+      "nrmse": 0.3720705380346557,
+      "last_nrmse": 0.4155725382809589,
+      "rmse_raw": 2.7446674235984814,
+      "last_rmse_raw": 3.065570304660776
+    },
+    "device:hh103:LS001": {
+      "n": 5034,
+      "nrmse": 0.5256707744584737,
+      "last_nrmse": 0.5666820294746293,
+      "rmse_raw": 2.109078667658426,
+      "last_rmse_raw": 2.2736226557737154
+    },
+    "device:hh103:LS008": {
+      "n": 4626,
+      "nrmse": 0.6846840905220337,
+      "last_nrmse": 0.7180337531023053,
+      "rmse_raw": 11.953764977922004,
+      "last_rmse_raw": 12.536010058256453
+    }
+  },
+  "train_mse": 0.26706484466440666,
+  "pooled_nrmse_by_aggregate": {
+    "mean": 0.49218154209193954,
+    "median": 0.4891785494783001
+  },
+  "empirical_crps_train_z": 0.250734205456967,
+  "coverage_80": 0.7109918028857677,
+  "interval_width_80_train_z": 0.9477794865386198,
+  "selection_metric": "val_nrmse_train_z",
+  "selection_value": 0.4921815420919565,
+  "loss_space": "fixed_train_z",
+  "param": "velocity",
+  "x0_mode": "gaussian",
+  "seconds": 1139.989895761013,
+  "sampling_steps": 100,
+  "num_samples": 50,
+  "evaluation_seed": 20261121,
+  "context_zero": false,
+  "batch_stride": 1
+}

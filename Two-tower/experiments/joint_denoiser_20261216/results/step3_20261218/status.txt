@@ -1,0 +1,23 @@
+2026-12-18T10:27:59 START preflight_joint_det
+2026-12-18T10:28:16 END preflight_joint_det exit 0
+2026-12-18T10:28:16 START preflight_joint_noise
+2026-12-18T10:30:58 END preflight_joint_noise exit 0
+2026-12-18T10:30:58 START preflight_joint_noise_dlast
+2026-12-18T10:33:40 END preflight_joint_noise_dlast exit 0
+2026-12-18T10:33:40 START preflight_joint_noise_level
+2026-12-18T10:36:07 END preflight_joint_noise_level exit 0
+2026-12-18T10:36:07 START train_joint_det
+2026-12-18T10:56:28 END train_joint_det exit 0
+2026-12-18T10:56:28 START train_joint_noise
+2026-12-18T12:25:00 END train_joint_noise exit 0
+2026-12-18T12:25:00 START train_joint_noise_dlast
+2026-12-18T14:07:49 END train_joint_noise_dlast exit 0
+2026-12-18T14:07:49 START train_joint_noise_level
+2026-12-18T15:50:36 END train_joint_noise_level exit 0
+2026-12-18T15:50:36 START crps_test_joint_noise
+2026-12-18T16:09:50 END crps_test_joint_noise exit 0
+2026-12-18T16:09:50 START crps_val_joint_noise
+2026-12-18T16:29:44 END crps_val_joint_noise exit 0
+2026-12-18T16:29:44 START mae_val_joint_det
+2026-12-18T16:30:00 END mae_val_joint_det exit 0
+2026-12-18T16:30:00 DONE
