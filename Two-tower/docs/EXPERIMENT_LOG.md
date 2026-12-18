@@ -8,7 +8,7 @@
 
 | 日期 | 实验目录 | 问题 | 唯一差异 | 主结果（nRMSE，单个 seed） | 判读 | 提交号 |
 |---|---|---|---|---|---|---|
-| 2026-12-18 | `experiments/joint_denoiser_20261216`（第 3 步，小数据） | 去掉双塔，context 和 query 拼成一条序列做生成式，能不能跑通、能不能赢 Last | 新结构，不能退化成旧模型；四个臂之间各差一处（`joint_noise` 为基准，`joint_det` 改成直接回归，`joint_noise_dlast` 以 Last 为中心，`joint_noise_level` 多给水平信息） | 见过的五栋（278,923 个 query）：`joint_noise` 0.8448，`joint_det` 0.9189，`joint_noise_dlast` 1.0112，`joint_noise_level` 0.8894；Last 1.3699，设备均值常数 1.1833，均值收缩 1.0221。hh103（62,583 个 query）：0.4877，0.5152，0.4916，0.4921；Last 0.4847，设备均值常数 0.6474，均值收缩 0.4934 | 四个臂都是"平"。hh103 上主臂与 Last 的差在噪声带宽内。`joint_noise_dlast` 没有收敛。开跑前五问的第 3 条没有填 | 本地 `147eb82`，服务器 `5ce51a2` |
+| 2026-12-18 | `experiments/joint_denoiser_20261216`（第 3 步，小数据） | 去掉双塔，context 和 query 拼成一条序列做生成式，能不能跑通、能不能赢 Last | 新结构，不能退化成旧模型；四个臂之间各差一处（`joint_noise` 为基准，`joint_det` 改成直接回归，`joint_noise_dlast` 以 Last 为中心，`joint_noise_level` 多给水平信息） | 见过的五栋（278,923 个 query）：`joint_noise` 0.8448，`joint_det` 0.9189，`joint_noise_dlast` 1.0112，`joint_noise_level` 0.8894；Last 1.3699，设备均值常数 1.1833，均值收缩 1.0221。hh103（62,583 个 query）：0.4877，0.5152，0.4916，0.4921；Last 0.4847，设备均值常数 0.6474，均值收缩 0.4934 | 四个臂都是"平"。hh103 上主臂与 Last 的差在噪声带宽内。`joint_noise_dlast` 没有收敛。启动时开跑前五问的第 3 条没有填（这项要求同日已取消，决策记录 0001） | 本地 `147eb82`，服务器 `5ce51a2` |
 
 ## 二、hh103 测试段的使用登记
 
