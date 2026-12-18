@@ -4,7 +4,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | 草稿，等负责人确认。没有开始训练 |
+| 状态 | 已登记，没有开始训练。负责人 12-17 在对话里回复"同意，开始训练"；第七节第 3 条的三句话复述、负责人姓名和听过讲解的人还没有填，填好才启动 |
 | 登记日期 | 2026-12-17 |
 | 负责人（人名） | （待填） |
 | 执行者 | AI 助手（Claude Code） |
@@ -210,13 +210,22 @@ $$
 |---|---|---|
 | padding 不变性 | 通过 | `tests/test_joint_denoiser.py` 的 `test_padding_length_side_and_context_order_do_not_matter`、`test_labels_and_padding_content_are_never_used`（本机 CPU，12-17，49 项全过） |
 | 零初始化等价或默认等价 | 通过 | 旧模型 R1、R2、R3、R5 改动前后哈希相同（改动说明第十一节（一））；`test_std_floor_rule_and_unchanged_default`、`test_configs_without_base_load_unchanged`、`test_level_input_adds_only_the_removed_mean_and_log_std` |
-| 配置生效 | 本机通过；运行目录里的 `config.json` 要等启动后再对一次 | `test_arms_differ_in_one_factor_and_keep_the_data_protocol`、`test_rejects_unknown_keys_and_ambiguous_models`、`test_cli_one_epoch_checkpoint_reload_and_export`；第二节的差异表由展开后的配置逐键比较得到 |
+| 配置生效 | 通过；运行目录里的 `config.json` 要等启动后再对一次 | `test_arms_differ_in_one_factor_and_keep_the_data_protocol`、`test_rejects_unknown_keys_and_ambiguous_models`、`test_cli_one_epoch_checkpoint_reload_and_export`；第二节的差异表由展开后的配置逐键比较得到。服务器上用最终配置跑的开训前检查（下面一段）打印的生效配置里，四个臂的 `val_batch_stride` 都是 3，`objective`、`target_center`、`level_input` 三个键与第二节一致 |
 | 梯度连通 | 通过 | 服务器 12-17 的 `/root/autodl-tmp/runs/joint_denoiser_20261216/overfit/preflight_<臂>.log`：四个臂退出码都是 0；第 0 步只有输出头有梯度，因为它零初始化，这符合预期。`test_every_parameter_is_trained_after_the_zero_initialised_layers_move` 核对了之后每个参数都有梯度。第 2 步的过拟合检查也说明训练能进行 |
 | 标签隔离 | 通过 | `test_labels_and_padding_content_are_never_used` |
 | 形状、显存、耗时 | 通过 | 同上的服务器日志：补齐到最长的 2,149 + 548、64 个窗口时，`joint_noise` 显存峰值 11.2 GB，`joint_det` 9.5 GB（显卡 32 GB）；`joint_noise` 一个 batch 采样 10 步 10 个样本 16.0 秒，10 步 50 个样本 80.2 秒 |
 | 数据清单哈希一致 | 做不了 | 仓库里还没有 `data/MANIFEST.yaml`。第三节记了四个文件的 sha256，可以当以后的对照 |
 
-服务器上的开训前检查是在加 `val_batch_stride` 之前做的。这个键不影响单个 batch 的前向、反向和采样。队列脚本启动时会用最终配置再跑一次，不过就不训练。
+上表里 12-17 的服务器日志是在加 `val_batch_stride` 之前做的。**12-18（服务器时间）用最终配置又跑了一次，四个臂都通过**，日志在 `/root/autodl-tmp/runs/joint_denoiser_20261216/step3_preflight/<臂>.log`：
+
+| 臂 | 退出码 | 参数量 | 补齐到 2,149 + 548 时的显存峰值 | 同一个 batch 采样 10 步 50 个样本 |
+|---|---|---|---|---|
+| `joint_det` | 0 | 1,840,129 | 9.5 GB | 0.16 秒（一步、一个样本） |
+| `joint_noise` | 0 | 1,840,129 | 11.2 GB | 80.2 秒 |
+| `joint_noise_dlast` | 0 | 1,840,129 | 11.2 GB | 80.1 秒 |
+| `joint_noise_level` | 0 | 1,840,385 | 11.2 GB | 80.2 秒 |
+
+这次检查时服务器上的代码是临时分支的提交 `5ce51a2`，与本地提交 `147eb82` 一致：`src`、`configs` 两个目录的 Git 树哈希相同，`diag_eval.py`、`run_step3.sh` 的文件哈希相同。队列脚本启动时还会再跑一次，不过就不训练。
 
 ## 七、开跑前五问与负责人确认
 
@@ -241,7 +250,7 @@ $$
 
 | 项 | 值 |
 |---|---|
-| 提交号（本地 / 服务器） | |
+| 提交号（本地 / 服务器） | 代码和配置：本地 `147eb82`，服务器临时分支 `tmp/joint_denoiser_codeonly` 的 `5ce51a2`（12-18 上传并核对）。启动时队列脚本会把服务器提交号写进 `step3_logs/server_commit.txt` |
 | 生效配置哈希 | |
 | 输出目录 | `/root/autodl-tmp/runs/joint_denoiser_20261216/<臂>/` |
 | 开始 / 结束时间 | |
@@ -261,6 +270,7 @@ $$
 开跑前已经知道的：
 
 - 每个臂一个 seed。臂之间的差只能写成单次结果。
+- **`joint_noise_level` 看到的训练 batch 顺序与另外三个臂不同。** 打乱顺序用的是全局随机数，这个臂多初始化一层，多消耗了随机数。12-18 的开训前检查里，它的第一个训练 batch 就和另外三个臂不同（context 补齐长度 1,262 对 1,636）；另外三个臂的第一个 batch 相同，之后各轮是否一直相同没有核对。所以第四节第 3 个读数（`joint_noise_level` 对 `joint_noise`）里混有"数据顺序不同"带来的波动，只能写成单次结果。要消掉它得改训练代码，这次没有改。
 - 新模型的测试只在本机 CPU 上跑过，测试文件没有传到服务器。服务器上跑过的是旧模型的 15 项测试、四个臂的开训前检查和第 2 步的过拟合检查。
 - 耗时是推算，没有实际跑过一整轮。
 - 学习率、预热、滑动平均、轮数都没有调过。
