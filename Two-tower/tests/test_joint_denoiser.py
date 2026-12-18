@@ -380,6 +380,12 @@ def test_cli_one_epoch_checkpoint_reload_and_export(data, tmp_path, arm):
     assert run.returncode == 0, run.stdout + run.stderr
     summary = json.loads((tmp_path / 'output/training_summary.json').read_text())
     assert summary['status'] == 'completed' and summary['actual_epochs'] == 1
+    # val_batch_stride thins the per-epoch selection only; the exports score every batch.
+    selection = json.loads((tmp_path / 'output/training_history.json').read_text())['epochs'][0]['val']
+    exported = summary['exports']['val']
+    assert selection['batch_stride'] == cfg['joint']['val_batch_stride'] == 3
+    assert exported['batch_stride'] == summary['exports']['test']['batch_stride'] == 1
+    assert 0 < selection['groups']['all']['n'] < exported['groups']['all']['n']
     saved = json.loads((tmp_path / 'output/config.json').read_text(encoding='utf-8'))
     assert set(saved['model']) == {'device_embedding_mode', 'semantic_device_embedding_path',
                                    'num_sensors', 'semantic_device_names'}

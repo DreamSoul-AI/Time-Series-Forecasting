@@ -33,3 +33,4 @@ joint:
   num_samples: 50
   val_sampling_steps: 10
   val_num_samples: 10
+  val_batch_stride: 3         # 每轮选模只用每 3 个验证 batch 里的 1 个；最后的导出用全部。四个臂都继承这一项
